@@ -12,6 +12,17 @@ enum Role {
   ADMIN
 }
 
+enum MonitorType {
+  HTTP
+  TCP
+}
+
+enum MonitorStatus {
+  UNKNOWN
+  UP
+  DOWN
+}
+
 model User {
   id        String   @id @default(cuid())
   name      String
@@ -21,4 +32,27 @@ model User {
   blocked   Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  monitors  Monitor[]
+}
+
+model Monitor {
+  id              String        @id @default(cuid())
+  userId          String
+  name            String
+  target          String
+  type            MonitorType
+  port            Int?
+  status          MonitorStatus @default(UNKNOWN)
+  lastCheckedAt   DateTime?
+  responseTimeMs  Int?
+  statusCode      Int?
+  lastError       String?
+  notifyEmail     Boolean       @default(true)
+  telegramChatId  String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([lastCheckedAt])
 }
