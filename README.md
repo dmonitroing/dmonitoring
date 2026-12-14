@@ -1,64 +1,52 @@
-# **Startup Description: DMonitoring.pro**
+# DMonitoring.pro
 
-## **Project Name:**
+DMonitoring is a monitoring platform for websites, servers, cloud services, and messenger or social accounts.
 
-**DMonitoring.pro**
+## Features
 
-## **Overview:**
+- Website and server uptime monitoring
+- HTTP, HTTPS, ping, and SSL/domain status tracking
+- Account availability and activity monitoring
+- Email and messaging alerts
+- Historical analytics and reports
+- API integrations
+- Global and internal monitoring
 
-_DMonitoring.pro_ is a next-generation platform for comprehensive monitoring of servers, websites, cloud services, and social media or messenger accounts (e.g., Telegram).
+## Local Development
 
-Our solution ensures continuous availability and performance of your resources, providing real-time alerts about issues and minimizing downtime.
+1. Copy the environment template:
 
-## **Problem:**
+```bash
+cp .env.example .env
+```
 
-Modern businesses depend on a variety of IT resources:
+2. Start PostgreSQL:
 
-- Websites and landing pages.
-- Cloud servers and databases.
-- Social media and messenger accounts.
+```bash
+docker run -d --name dmonitoring-postgres \
+  -e POSTGRES_DB=dmonitoring \
+  -e POSTGRES_USER=dmonitoring \
+  -e POSTGRES_PASSWORD=dmonitoring \
+  -p 5432:5432 postgres:16-alpine
+```
 
-Failures or downtime in any of these can lead to:
+3. Install dependencies, create the database, and seed the first administrator:
 
-- Loss of customers.
-- Missed revenue opportunities.
-- Damage to brand reputation.
+```bash
+npm install
+npx prisma migrate dev
+npm run db:seed
+npm run dev
+```
 
-Most existing solutions focus only on specific monitoring areas, such as servers or websites.
+Open `http://localhost:3000`.
 
-## **Solution:**
+The seed credentials are controlled by `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_NAME` in `.env`.
 
-_DMonitoring.pro_ offers an all-in-one approach:
+## Scripts
 
-- **Server and Website Monitoring:**
-  - Uptime checks (ping, HTTP/HTTPS).
-  - Performance metrics (CPU usage, RAM, network latency).
-  - SSL certificate and domain expiration tracking.
-- **Account Monitoring:**
-  - Availability and activity monitoring for Telegram accounts or channels.
-  - Response time and engagement tracking.
-  - Subscriber growth and account status monitoring.
-- **Integration with Communication Tools:**
-  - Receive alerts via Telegram, Slack, Mattermost, or Email.
-
-## **Key Features:**
-
-- **Customizable Alerts:** Configure notifications based on specific conditions.
-- **Advanced Analytics:** Access historical data and generate detailed reports.
-- **API Integration:** Seamlessly connect with CRM, Helpdesk, and other enterprise systems.
-- **Global and Internal Monitoring:**
-  - External checks from multiple global locations.
-  - Internal monitoring from within your network.
-
-## **Why DMonitoring.pro?**
-
-1. **Comprehensive Coverage:** One platform to monitor all your critical resources.
-2. **User-Friendly Interface:** Easy setup with intuitive navigation.
-3. **Security First:** Data encryption and secure protocols to protect sensitive information.
-4. **24/7 Customer Support:** Our dedicated team is always ready to assist.
-
-📧 Email: support@dmonitoring.pro  
-🌐 Website: [www.dmonitoring.pro](#)  
-📱 Telegram: [@DMonitoringProBot](#)
-
-Stay proactive and ensure uninterrupted service with _DMonitoring.pro_!
+- `npm run dev` - start the development server
+- `npm run build` - create the production build
+- `npm run lint` - run ESLint
+- `npm run db:migrate` - create/apply a development migration
+- `npm run db:seed` - seed the initial administrator
