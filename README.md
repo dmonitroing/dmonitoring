@@ -12,6 +12,23 @@ DMonitoring is a monitoring platform for websites, servers, cloud services, and 
 - API integrations
 - Global and internal monitoring
 
+## Website and server monitors
+
+Signed-in users can add up to 10 monitors on the free plan. Enter an HTTP/HTTPS
+URL for a website check, or an IP address/hostname for a TCP port check (port
+443 by default). Checks run once a minute when deployed on Vercel. The scheduled
+route can also be called by an external scheduler:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://your-domain.example/api/cron/check-monitors
+```
+
+Set `CRON_SECRET` to protect the scheduled endpoint. Email alerts are sent to
+the account email via Resend; configure `RESEND_API_KEY` and `EMAIL_FROM`.
+Telegram alerts can be enabled per monitor by entering a Telegram chat ID and
+configuring `TELEGRAM_BOT_TOKEN` for the bot. Alerts are sent when a target
+goes down and when it recovers.
+
 ## Local Development
 
 1. Copy the environment template:
