@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { recordAuditEvent } from "@/lib/audit-log";
 import { prisma } from "@/lib/prisma";
 
 const VOTE_SESSION_COOKIE = "dmonitoring_status_session";
@@ -52,6 +53,14 @@ export async function submitPublicStatusVote(formData: FormData) {
       data: { publicMonitorId: id, works },
     });
   }
+  if (session) {
+    await recordAuditEvent(session, {
+      action: "PUBLIC_STATUS_VOTE_SUBMITTED",
+      entityType: "PUBLIC_MONITOR",
+      entityId: id,
+      details: { works },
+    });
+  }
   revalidatePath(`/status/${id}`);
   revalidatePath("/");
   redirect(`/status/${id}?notice=Vote+saved`);
@@ -68,12 +77,18 @@ export async function addPublicStatusComment(formData: FormData) {
     redirect(`/status/${id}?error=Comment+must+contain+2+to+1000+characters`);
   }
 
-  await prisma.publicMonitorComment.create({
+  const comment = await prisma.publicMonitorComment.create({
     data: {
       publicMonitorId: id,
       userId: session.id,
       body,
     },
+  });
+  await recordAuditEvent(session, {
+    action: "PUBLIC_STATUS_COMMENT_ADDED",
+    entityType: "PUBLIC_MONITOR_COMMENT",
+    entityId: comment.id,
+    details: { publicMonitorId: id },
   });
   revalidatePath(`/status/${id}`);
   redirect(`/status/${id}?notice=Comment+added`);
@@ -97,6 +112,12 @@ export async function deletePublicStatusComment(formData: FormData) {
   }
 
   await prisma.publicMonitorComment.delete({ where: { id } });
+  await recordAuditEvent(session, {
+    action: "PUBLIC_STATUS_COMMENT_DELETED",
+    entityType: "PUBLIC_MONITOR_COMMENT",
+    entityId: id,
+    details: { publicMonitorId: comment.publicMonitorId },
+  });
   revalidatePath(`/status/${comment.publicMonitorId}`);
   redirect(`/status/${comment.publicMonitorId}?notice=Comment+deleted`);
 }

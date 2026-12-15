@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { checkMonitorNow, updateMonitor } from "@/app/dashboard/actions";
+import { MonitorTypeFields } from "@/app/dashboard/MonitorTypeFields";
 import { ServiceStatusChart } from "@/app/components/ServiceStatusChart";
 
 export default async function MonitorPage({
@@ -43,6 +45,7 @@ export default async function MonitorPage({
           <span>DMonitoring</span>
         </a>
         <div className="app-nav-links">
+          <Link href="/">Home</Link>
           {session.role === "ADMIN" && <a href="/admin">Admin</a>}
           <a href="/dashboard">Dashboard</a>
           <a href="/dashboard/profile">Profile</a>
@@ -83,6 +86,15 @@ export default async function MonitorPage({
           </article>
         </section>
         {monitor.lastError && <p className="monitor-error status-error">{monitor.lastError}</p>}
+        {monitor.tags.length > 0 && (
+          <div className="monitor-tags monitor-detail-tags">
+            {monitor.tags.map((tag) => (
+              <a className="monitor-tag" href={`/dashboard?tag=${encodeURIComponent(tag)}`} key={tag}>
+                {tag}
+              </a>
+            ))}
+          </div>
+        )}
 
         <section className="monitor-history-section">
           <div className="section-heading">
@@ -127,16 +139,11 @@ export default async function MonitorPage({
               Website URL or server IP/hostname
               <input name="target" required maxLength={2048} defaultValue={monitor.target} />
             </label>
-            <label className="field">
-              Check type
-              <select name="checkType" defaultValue={monitor.type}>
-                <option value="HTTP">HTTP / HTTPS</option>
-                <option value="TCP">TCP port</option>
-                <option value="ICMP">ICMP ping</option>
-                <option value="MAIL">Mail server</option>
-                <option value="CUSTOM">Custom output</option>
-              </select>
-            </label>
+            <MonitorTypeFields
+              initialType={monitor.type}
+              initialPort={monitor.port}
+              initialCustomExpectedOutput={monitor.customExpectedOutput}
+            />
             <label className="field">
               Check interval (seconds)
               {user.plan === "FREE" ? (
@@ -156,23 +163,14 @@ export default async function MonitorPage({
               )}
             </label>
             <label className="field">
-              Expected custom output
+              Tags
               <input
-                name="customExpectedOutput"
-                maxLength={4096}
-                defaultValue={monitor.customExpectedOutput ?? ""}
-                placeholder='Required only for "Custom output"'
+                name="tags"
+                maxLength={512}
+                defaultValue={monitor.tags.join(", ")}
+                placeholder="production, api, website"
               />
-            </label>
-            <label className="field">
-              TCP port (for IP/hostname checks)
-              <input
-                name="port"
-                type="number"
-                min={1}
-                max={65535}
-                defaultValue={monitor.port ?? 443}
-              />
+              <span className="field-help">Comma-separated; up to 10 tags, 32 characters each.</span>
             </label>
             <label className="checkbox-field">
               <input name="notifyEmail" type="checkbox" defaultChecked={monitor.notifyEmail} />

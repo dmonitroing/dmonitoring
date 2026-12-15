@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkMonitor } from "@/lib/monitoring";
-import { MonitorStatus } from "@prisma/client";
+import { MonitorStatus, RegionalProbeHealthStatus } from "@prisma/client";
+import { MAX_REGIONAL_PROBES, testRegionalProbeConnection } from "@/lib/regional-probe";
 
 async function checkPublicMonitor(publicMonitor: {
   id: string;
@@ -40,6 +41,42 @@ async function checkPublicMonitor(publicMonitor: {
   return status;
 }
 
+async function checkRegionalProbeServer(server: {
+  id: string;
+  sshKeyId: string;
+  host: string;
+  port: number;
+  hostKeyFingerprint: string;
+  updatedAt: Date;
+  sshKey: {
+    id: string;
+    username: string;
+    secretCiphertext: string;
+    secretIv: string;
+    secretTag: string;
+  };
+}) {
+  const checkedAt = new Date();
+  let healthStatus: RegionalProbeHealthStatus = RegionalProbeHealthStatus.ONLINE;
+  let lastHealthError: string | null = null;
+  try {
+    await testRegionalProbeConnection(server, server.sshKey);
+  } catch (error) {
+    healthStatus = RegionalProbeHealthStatus.OFFLINE;
+    lastHealthError = (error instanceof Error ? error.message : "SSH probe failed").slice(0, 500);
+  }
+  await prisma.regionalProbeServer.updateMany({
+    where: {
+      id: server.id,
+      active: true,
+      sshKeyId: server.sshKeyId,
+      updatedAt: server.updatedAt,
+    },
+    data: { healthStatus, lastHealthCheckedAt: checkedAt, lastHealthError },
+  });
+  return healthStatus;
+}
+
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
@@ -48,6 +85,19 @@ export async function GET(request: Request) {
   if (request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const regionalProbeServers = await prisma.regionalProbeServer.findMany({
+    where: { active: true },
+    orderBy: [{ lastHealthCheckedAt: "asc" }, { createdAt: "asc" }],
+    take: MAX_REGIONAL_PROBES,
+    include: { sshKey: true },
+  });
+  const regionalProbeStatuses = await Promise.all(
+    regionalProbeServers.map(checkRegionalProbeServer),
+  );
+  const regionalProbeOffline = regionalProbeStatuses.filter(
+    (status) => status === RegionalProbeHealthStatus.OFFLINE,
+  ).length;
 
   const monitors = await prisma.monitor.findMany({
     orderBy: [{ lastCheckedAt: "asc" }, { createdAt: "asc" }],
@@ -87,5 +137,7 @@ export async function GET(request: Request) {
     down: failed,
     publicChecked: publicDue.length,
     publicDown: publicFailed,
+    regionalProbeChecked: regionalProbeStatuses.length,
+    regionalProbeOffline,
   });
 }

@@ -497,9 +497,8 @@ button, input, select { font: inherit; }
 .auth-card .subtitle { margin: 0 0 24px; color: var(--muted); }
 .auth-form { display: grid; gap: 15px; }
 .field { display: grid; gap: 8px; color: #344054; font-size: 13px; font-weight: 800; }
-.field input, .field select {
+.field input, .field select, .field textarea {
   width: 100%;
-  height: 48px;
   border: 1px solid #d9e1dd;
   border-radius: 9px;
   padding: 0 13px;
@@ -508,7 +507,9 @@ button, input, select { font: inherit; }
   outline: none;
   transition: border .15s ease, box-shadow .15s ease;
 }
-.field input:focus, .field select:focus { border-color: #67b88e; box-shadow: 0 0 0 4px rgba(22,139,91,.10); }
+.field input, .field select { height: 48px; }
+.field textarea { min-height: 120px; resize: vertical; padding: 12px 13px; font: inherit; }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: #67b88e; box-shadow: 0 0 0 4px rgba(22,139,91,.10); }
 .auth-card .button { width: 100%; }
 .auth-footer { margin: 20px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
 .auth-footer a { color: var(--green-dark); font-weight: 800; }
@@ -566,6 +567,29 @@ button, input, select { font: inherit; }
 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
 .section-heading h2 { margin: 0; font-size: 19px; letter-spacing: -0.03em; }
 .section-heading p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+.admin-table-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 250px; }
+.admin-table-actions > form { display: flex; align-items: center; gap: 6px; margin: 0; }
+.admin-user-heading { margin-top: 20px; }
+.admin-user-heading h2 { margin: 0; font-size: 24px; letter-spacing: -0.04em; }
+.admin-user-heading-actions { display: flex; align-items: center; gap: 10px; }
+.monitor-tag-filter { display: flex; align-items: end; gap: 8px; }
+.monitor-tag-filter .field { min-width: 160px; }
+.monitor-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0; }
+.monitor-detail-tags { margin: 16px 0; }
+.monitor-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  border: 1px solid #d5e6db;
+  border-radius: 999px;
+  background: #f0f8f3;
+  padding: 3px 9px;
+  color: #26734d;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.monitor-tag:hover { border-color: #9dc9ad; background: #e4f3e9; }
 .badge {
   display: inline-flex;
   align-items: center;
@@ -620,6 +644,7 @@ button, input, select { font: inherit; }
 }
 .status-badge.up { background: #def4e7; color: #087443; }
 .status-badge.down { background: #fee4e2; color: #b42318; }
+.status-badge.error { background: #fff1d6; color: #8a4b08; }
 .table-action {
   min-height: 34px;
   display: inline-flex;
@@ -768,6 +793,62 @@ td { font-size: 13px; }
   background: #fff;
 }
 .public-monitor-edit-form .table-action { height: 38px; }
+.regional-probe-admin { margin-top: 32px; }
+.regional-probe-form {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-items: end;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  padding: 16px;
+}
+.regional-probe-form .button { justify-self: start; }
+.regional-probe-list { display: grid; gap: 10px; margin-top: 12px; }
+.regional-probe-card { border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 12px; }
+.regional-probe-health { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+.regional-probe-card > form + form { margin-top: 8px; }
+.regional-probe-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ssh-key-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.ssh-key-form .regional-probe-secret { grid-column: 1/-1; }
+.ssh-key-security-note { display: block; max-width: 850px; line-height: 1.6; }
+.regional-check-form {
+  display: grid;
+  gap: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  padding: 20px;
+}
+.regional-check-form > .field { max-width: 700px; }
+.regional-check-servers {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+}
+.regional-check-servers legend { padding: 0 6px; color: #344054; font-size: 13px; font-weight: 800; }
+.regional-check-empty { display: grid; gap: 12px; min-height: 0; }
+.regional-check-empty h2, .regional-check-empty p { margin: 0; }
+.regional-check-empty .button { justify-self: start; }
+.regional-check-used-note { display: block; margin-top: 12px; }
+.regional-check-promo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  padding: 18px 20px;
+}
+.regional-check-promo h2 { margin: 0; font-size: 16px; }
+.regional-check-promo p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+.regional-check-promo .button { white-space: nowrap; }
 
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; padding: 56px 0 44px; }
@@ -801,6 +882,11 @@ td { font-size: 13px; }
   .monitor-form, .settings-grid, .admin-user-form { grid-template-columns: 1fr; }
   .monitor-card { grid-template-columns: 1fr; align-items: start; }
   .section-heading { align-items: start; }
+  .admin-user-heading { align-items: start; flex-direction: column; }
+  .admin-user-heading-actions { flex-wrap: wrap; }
+  .admin-table-actions { min-width: 0; }
+  .monitor-tag-filter { flex-wrap: wrap; }
+  .monitor-tag-filter .field { min-width: 0; flex: 1 1 100%; }
   .table-wrap { overflow-x: auto; }
   .pricing-heading { padding: 48px 14px 30px; }
   .pricing-heading h1 { font-size: 44px; }
@@ -817,6 +903,9 @@ td { font-size: 13px; }
   .public-status-heading { align-items: start; }
   .public-status-live { margin-top: 8px; }
   .public-monitor-form, .public-monitor-edit-form { grid-template-columns: 1fr; align-items: stretch; }
+  .regional-probe-form, .ssh-key-form, .regional-check-servers { grid-template-columns: 1fr; }
+  .regional-check-promo { align-items: start; flex-direction: column; }
+  .ssh-key-form .regional-probe-secret { grid-column: auto; }
   .status-detail-grid { grid-template-columns: 1fr; }
   .status-detail-title { flex-wrap: wrap; }
   .status-detail-title > .status-badge { margin-left: 60px; }

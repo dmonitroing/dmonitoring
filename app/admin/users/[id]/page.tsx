@@ -1,8 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { signOut } from "@/app/actions";
 import { updateAdminUser } from "@/app/admin/actions";
+import { AdminShell } from "@/app/admin/AdminShell";
 import { PLAN_DETAILS } from "@/lib/plans";
 
 export default async function AdminUserPage({
@@ -16,41 +16,37 @@ export default async function AdminUserPage({
   if (!session) redirect("/sign-in");
   if (session.role !== "ADMIN") redirect("/dashboard");
 
-  const [{ id }, { error, notice }] = await Promise.all([
-    params,
-    searchParams,
-  ]);
-  const user = await prisma.user.findUnique({ where: { id } });
+  const [{ id }, { error, notice }] = await Promise.all([params, searchParams]);
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      notificationEmail: true,
+      emailNotifications: true,
+      role: true,
+      plan: true,
+      blocked: true,
+    },
+  });
   if (!user) notFound();
 
   return (
-    <main className="app-shell">
-      <nav className="app-nav">
-        <a className="brand" href="/dashboard">
-          <span className="brand-mark">D</span>
-          <span>DMonitoring</span>
-        </a>
-        <div className="app-nav-links">
-          <a href="/admin">Administration</a>
-          <a href="/dashboard">Dashboard</a>
-          <form action={signOut}><button className="logout-button" type="submit">Sign out</button></form>
+    <AdminShell activeTab="users" error={error} notice={notice}>
+      <header className="page-heading admin-user-heading">
+        <div>
+          <a className="back-link" href="/admin">← Users</a>
+          <h2>Edit user</h2>
+          <p>{user.email}</p>
         </div>
-      </nav>
-      <div className="app-content profile-content">
-        <header className="page-heading">
-          <div>
-            <a className="back-link" href="/admin">← Administration</a>
-            <h1>Edit user</h1>
-            <p>{user.email}</p>
-          </div>
+        <div className="admin-user-heading-actions">
+          <a className="button button-secondary" href={`/admin/users/${id}/activity`}>Activity log</a>
           <span className={`badge ${user.blocked ? "" : "admin"}`}>
             {user.blocked ? "Blocked" : "Active"}
           </span>
-        </header>
-
-        {error && <p className="error-box dashboard-message">{error}</p>}
-        {notice && <p className="success-box dashboard-message">{notice}</p>}
-
+        </div>
+      </header>
         <section className="settings-card admin-user-card">
           <div className="settings-card-heading">
             <h2>Account settings</h2>
@@ -112,7 +108,6 @@ export default async function AdminUserPage({
             <button className="button" type="submit">Save user</button>
           </form>
         </section>
-      </div>
-    </main>
+    </AdminShell>
   );
 }

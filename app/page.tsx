@@ -1,18 +1,22 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
 import { PublicStatusPanel } from "@/app/components/PublicStatusPanel";
 
 export default async function Home() {
-  const publicMonitors = await prisma.publicMonitor.findMany({
-    where: { active: true },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    include: {
-      checks: {
-        orderBy: { checkedAt: "desc" },
-        take: 24,
+  const [publicMonitors, session] = await Promise.all([
+    prisma.publicMonitor.findMany({
+      where: { active: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      include: {
+        checks: {
+          orderBy: { checkedAt: "desc" },
+          take: 24,
+        },
       },
-    },
-  });
+    }),
+    getSession(),
+  ]);
   const upCount = publicMonitors.filter((monitor) => monitor.status === "UP").length;
   const downCount = publicMonitors.filter((monitor) => monitor.status === "DOWN").length;
   const averageResponse =
@@ -30,8 +34,14 @@ export default async function Home() {
         </Link>
         <div className="nav-actions">
           <a className="text-link" href="/pricing">Pricing</a>
-          <a className="text-link" href="/sign-in">Sign in</a>
-          <a className="button button-small" href="/sign-up">Create account</a>
+          {session ? (
+            <a className="button button-small" href="/dashboard">Dashboard</a>
+          ) : (
+            <>
+              <a className="text-link" href="/sign-in">Sign in</a>
+              <a className="button button-small" href="/sign-up">Create account</a>
+            </>
+          )}
         </div>
       </nav>
 
@@ -44,8 +54,14 @@ export default async function Home() {
             reliable control panel.
           </p>
           <div className="hero-actions">
-            <a className="button" href="/sign-up">Start monitoring</a>
-            <a className="button button-secondary" href="/sign-in">Open dashboard</a>
+            {session ? (
+              <a className="button" href="/dashboard">Open dashboard</a>
+            ) : (
+              <>
+                <a className="button" href="/sign-up">Start monitoring</a>
+                <a className="button button-secondary" href="/sign-in">Open dashboard</a>
+              </>
+            )}
           </div>
         </div>
         <section className="status-card" aria-label="Monitoring overview">

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { recordAuditEvent } from "@/lib/audit-log";
 import { createTelegramConnectionLink } from "@/lib/telegram";
 
 export async function GET() {
@@ -13,5 +14,10 @@ export async function GET() {
     redirect("/dashboard/profile?error=Telegram+bot+is+not+configured");
   }
 
+  await recordAuditEvent(session, {
+    action: "TELEGRAM_LINK_REQUESTED",
+    entityType: "USER",
+    entityId: session.id,
+  });
   redirect(link);
 }

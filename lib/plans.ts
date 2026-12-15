@@ -13,14 +13,14 @@ export const PLAN_DETAILS = {
     monitorLimit: 50,
     price: 12,
     description: "For growing teams that need broader coverage.",
-    features: ["50 monitors", "Checks every minute", "Email & Telegram alerts", "90-day history", "Priority support"],
+    features: ["50 monitors", "Checks every minute", "Email & Telegram alerts", "Regional checks", "90-day history", "Priority support"],
   },
   [SubscriptionPlan.BUSINESS]: {
     label: "Business",
     monitorLimit: 200,
     price: 39,
     description: "For organizations monitoring critical infrastructure.",
-    features: ["200 monitors", "Checks every minute", "All alert channels", "1-year history", "Priority support", "Team-ready monitoring"],
+    features: ["200 monitors", "Checks every minute", "All alert channels", "Regional checks", "1-year history", "Priority support", "Team-ready monitoring"],
   },
 } satisfies Record<
   SubscriptionPlan,
