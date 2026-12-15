@@ -29,6 +29,12 @@ route can also be called by an external scheduler:
 
 The Free, Pro, and Business plans allow 10, 50, and 200 monitors respectively.
 Administrators can assign a plan to each account from the administration page.
+
+When running locally (outside Vercel), the `vercel.json` schedule is not active.
+Run `npm run monitor:cron` once per minute using cron, launchd, or another scheduler
+while the Next.js application is running. The command calls the protected local
+`/api/cron/check-monitors` endpoint using `CRON_SECRET`. Set
+`MONITOR_CRON_BASE_URL` if the app listens on a different URL.
 Changing to a plan with a lower limit does not remove existing monitors, but
 prevents adding more until usage is below the new limit.
 
