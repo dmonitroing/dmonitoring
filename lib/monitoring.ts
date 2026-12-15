@@ -79,6 +79,16 @@ async function resolvePublicAddress(hostname: string) {
   return addresses[0];
 }
 
+async function validateMonitorTarget(hostname: string) {
+  try {
+    await resolvePublicAddress(hostname);
+  } catch (error) {
+    const code = error instanceof Error && "code" in error ? error.code : undefined;
+    if (code === "ENOTFOUND" || code === "EAI_AGAIN" || code === "ESERVFAIL") return;
+    throw error;
+  }
+}
+
 export async function parseMonitorInput(input: unknown): Promise<ParsedMonitorInput> {
   const parsed = monitorInputSchema.safeParse(input);
   if (!parsed.success) throw new Error("Check the monitor details and try again");
@@ -102,7 +112,7 @@ export async function parseMonitorInput(input: unknown): Promise<ParsedMonitorIn
     ) {
       throw new Error("Only public HTTP and HTTPS URLs are supported");
     }
-    await resolvePublicAddress(url.hostname);
+    await validateMonitorTarget(url.hostname);
     normalizedTarget = url.toString();
     type = MonitorType.HTTP;
     normalizedPort = null;
@@ -115,7 +125,7 @@ export async function parseMonitorInput(input: unknown): Promise<ParsedMonitorIn
     ) {
       throw new Error("Enter a valid IP address or hostname");
     }
-    await resolvePublicAddress(host);
+    await validateMonitorTarget(host);
     normalizedTarget = host;
     type = MonitorType.TCP;
     normalizedPort = port ?? 443;

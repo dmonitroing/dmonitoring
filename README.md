@@ -19,6 +19,9 @@ URL for a website check, or an IP address/hostname for a TCP port check (port
 443 by default). Checks run once a minute when deployed on Vercel. The scheduled
 route can also be called by an external scheduler:
 
+A valid hostname can be added even while its DNS is unavailable, so the monitor
+can report DNS outages. Network checks still reject private or local addresses.
+
 ```bash
 curl -H "Authorization: Bearer $CRON_SECRET" https://your-domain.example/api/cron/check-monitors
 ```
