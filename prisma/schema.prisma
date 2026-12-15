@@ -32,49 +32,158 @@ enum MonitorStatus {
   DOWN
 }
 
+enum RegionalProbeStatus {
+  UP
+  DOWN
+  ERROR
+}
+
+enum RegionalProbeHealthStatus {
+  ONLINE
+  OFFLINE
+  UNKNOWN
+}
+
+enum RegionalAvailabilityRunStatus {
+  RUNNING
+  COMPLETED
+}
+
 model User {
-  id        String           @id @default(cuid())
-  name      String
-  email     String           @unique
-  notificationEmail String?
-  emailNotifications Boolean @default(true)
-  telegramChatId String? @unique
-  telegramLinkTokenHash String? @unique
-  telegramLinkExpiresAt DateTime?
-  telegramLinkedAt DateTime?
-  password  String
-  role      Role             @default(USER)
-  plan      SubscriptionPlan @default(FREE)
-  blocked   Boolean          @default(false)
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
-  monitors  Monitor[]
-  publicStatusComments PublicMonitorComment[]
+  id                       String                    @id @default(cuid())
+  name                     String
+  email                    String                    @unique
+  notificationEmail        String?
+  emailNotifications       Boolean                   @default(true)
+  telegramChatId           String?                   @unique
+  telegramLinkTokenHash    String?                   @unique
+  telegramLinkExpiresAt    DateTime?
+  telegramLinkedAt         DateTime?
+  password                 String
+  role                     Role                      @default(USER)
+  plan                     SubscriptionPlan          @default(FREE)
+  blocked                  Boolean                   @default(false)
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+  monitors                 Monitor[]
+  publicStatusComments     PublicMonitorComment[]
+  regionalAvailabilityRuns RegionalAvailabilityRun[]
+  auditLogs                AuditLog[]                @relation("AuditLogActor")
+  auditLogsAsTarget        AuditLog[]                @relation("AuditLogTarget")
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  userId       String?
+  targetUserId String?
+  actorEmail   String   @db.VarChar(254)
+  actorRole    Role?
+  action       String   @db.VarChar(100)
+  entityType   String?  @db.VarChar(100)
+  entityId     String?  @db.VarChar(191)
+  ipAddress    String?  @db.VarChar(45)
+  details      Json?
+  createdAt    DateTime @default(now())
+  user         User?    @relation("AuditLogActor", fields: [userId], references: [id], onDelete: SetNull)
+  targetUser   User?    @relation("AuditLogTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([action, createdAt])
 }
 
 model Monitor {
-  id             String        @id @default(cuid())
-  userId         String
-  name           String
-  target         String
-  type           MonitorType
-  port           Int?
-  status         MonitorStatus @default(UNKNOWN)
-  lastCheckedAt  DateTime?
-  responseTimeMs Int?
-  statusCode     Int?
-  lastError      String?
-  notifyEmail    Boolean       @default(true)
-  telegramChatId String?
-  checkIntervalSeconds Int @default(900)
-  customExpectedOutput String?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  checks         MonitorCheck[]
+  id                       String                    @id @default(cuid())
+  userId                   String
+  name                     String
+  target                   String
+  type                     MonitorType
+  port                     Int?
+  status                   MonitorStatus             @default(UNKNOWN)
+  lastCheckedAt            DateTime?
+  responseTimeMs           Int?
+  statusCode               Int?
+  lastError                String?
+  notifyEmail              Boolean                   @default(true)
+  telegramChatId           String?
+  tags                     String[]                  @default([])
+  checkIntervalSeconds     Int                       @default(900)
+  customExpectedOutput     String?
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+  user                     User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checks                   MonitorCheck[]
+  regionalAvailabilityRuns RegionalAvailabilityRun[]
 
   @@index([userId, createdAt])
   @@index([lastCheckedAt])
+}
+
+model RegionalProbeServer {
+  id                  String                    @id @default(cuid())
+  name                String
+  region              String
+  host                String
+  port                Int                       @default(22)
+  sshKeyId            String
+  hostKeyFingerprint  String
+  active              Boolean                   @default(true)
+  healthStatus        RegionalProbeHealthStatus @default(UNKNOWN)
+  lastHealthCheckedAt DateTime?
+  lastHealthError     String?                   @db.VarChar(500)
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
+  sshKey              AdminSshKey               @relation(fields: [sshKeyId], references: [id], onDelete: Restrict)
+  results             RegionalProbeResult[]
+
+  @@index([active, region])
+  @@index([sshKeyId])
+}
+
+model AdminSshKey {
+  id               String                @id @default(cuid())
+  name             String
+  username         String
+  secretCiphertext String                @db.Text
+  secretIv         String
+  secretTag        String
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  probeServers     RegionalProbeServer[]
+
+  @@unique([name])
+}
+
+model RegionalAvailabilityRun {
+  id                 String                        @id @default(cuid())
+  userId             String
+  monitorId          String
+  sessionFingerprint String                        @unique
+  status             RegionalAvailabilityRunStatus @default(RUNNING)
+  createdAt          DateTime                      @default(now())
+  user               User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  monitor            Monitor                       @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  results            RegionalProbeResult[]
+
+  @@index([userId, createdAt])
+}
+
+model RegionalProbeResult {
+  id         String                  @id @default(cuid())
+  runId      String
+  serverId   String?
+  serverName String
+  region     String
+  status     RegionalProbeStatus
+  latencyMs  Int?
+  statusCode Int?
+  error      String?                 @db.VarChar(500)
+  createdAt  DateTime                @default(now())
+  run        RegionalAvailabilityRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  server     RegionalProbeServer?    @relation(fields: [serverId], references: [id], onDelete: SetNull)
+
+  @@unique([runId, serverId])
+  @@index([runId])
 }
 
 model MonitorCheck {
@@ -91,73 +200,73 @@ model MonitorCheck {
 }
 
 model PublicMonitor {
-  id             String             @id @default(cuid())
-  name           String
-  target         String
-  iconUrl        String?
-  status         MonitorStatus      @default(UNKNOWN)
-  lastCheckedAt  DateTime?
-  responseTimeMs Int?
-  statusCode     Int?
-  lastError      String?
-  active         Boolean            @default(true)
-  sortOrder      Int                @default(0)
-  checkIntervalSeconds Int          @default(60)
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
-  checks         PublicMonitorCheck[]
-  votes          PublicMonitorVote[]
-  voteEvents     PublicMonitorVoteEvent[]
-  comments       PublicMonitorComment[]
+  id                   String                   @id @default(cuid())
+  name                 String
+  target               String
+  iconUrl              String?
+  status               MonitorStatus            @default(UNKNOWN)
+  lastCheckedAt        DateTime?
+  responseTimeMs       Int?
+  statusCode           Int?
+  lastError            String?
+  active               Boolean                  @default(true)
+  sortOrder            Int                      @default(0)
+  checkIntervalSeconds Int                      @default(60)
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+  checks               PublicMonitorCheck[]
+  votes                PublicMonitorVote[]
+  voteEvents           PublicMonitorVoteEvent[]
+  comments             PublicMonitorComment[]
 
   @@index([active, sortOrder])
   @@index([lastCheckedAt])
 }
 
 model PublicMonitorCheck {
-  id             String        @id @default(cuid())
+  id              String        @id @default(cuid())
   publicMonitorId String
-  status         MonitorStatus
-  responseTimeMs Int?
-  statusCode     Int?
-  checkedAt      DateTime      @default(now())
-  publicMonitor  PublicMonitor @relation(fields: [publicMonitorId], references: [id], onDelete: Cascade)
+  status          MonitorStatus
+  responseTimeMs  Int?
+  statusCode      Int?
+  checkedAt       DateTime      @default(now())
+  publicMonitor   PublicMonitor @relation(fields: [publicMonitorId], references: [id], onDelete: Cascade)
 
   @@index([publicMonitorId, checkedAt])
 }
 
 model PublicMonitorVote {
-  id             String        @id @default(cuid())
+  id              String        @id @default(cuid())
   publicMonitorId String
-  sessionId      String
-  userId         String?
-  works          Boolean
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  publicMonitor  PublicMonitor @relation(fields: [publicMonitorId], references: [id], onDelete: Cascade)
+  sessionId       String
+  userId          String?
+  works           Boolean
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  publicMonitor   PublicMonitor @relation(fields: [publicMonitorId], references: [id], onDelete: Cascade)
 
   @@unique([publicMonitorId, sessionId])
   @@index([publicMonitorId, works])
 }
 
 model PublicMonitorVoteEvent {
-  id             String        @id @default(cuid())
+  id              String        @id @default(cuid())
   publicMonitorId String
-  works          Boolean
-  createdAt      DateTime      @default(now())
-  publicMonitor  PublicMonitor @relation(fields: [publicMonitorId], references: [id], onDelete: Cascade)
+  works           Boolean
+  createdAt       DateTime      @default(now())
+  publicMonitor   PublicMonitor @relation(fields: [publicMonitorId], references: [id], onDelete: Cascade)
 
   @@index([publicMonitorId, createdAt])
 }
 
 model PublicMonitorComment {
-  id             String        @id @default(cuid())
+  id              String        @id @default(cuid())
   publicMonitorId String
-  userId         String
-  body           String
-  createdAt      DateTime      @default(now())
-  publicMonitor  PublicMonitor @relation(fields: [publicMonitorId], references: [id], onDelete: Cascade)
-  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId          String
+  body            String
+  createdAt       DateTime      @default(now())
+  publicMonitor   PublicMonitor @relation(fields: [publicMonitorId], references: [id], onDelete: Cascade)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([publicMonitorId, createdAt])
 }

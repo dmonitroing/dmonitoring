@@ -1,6 +1,8 @@
 import "server-only";
 
-import { cookies } from "next/headers";
+import { createHash, randomUUID } from "node:crypto";
+import { isIP } from "node:net";
+import { cookies, headers } from "next/headers";
 import { jwtVerify, SignJWT } from "jose";
 
 const COOKIE_NAME = "dmonitoring_session";
@@ -13,10 +15,13 @@ export type Session = {
   name: string;
   email: string;
   role: "USER" | "ADMIN";
+  sessionId: string;
 };
 
-export async function createSession(session: Session) {
-  const token = await new SignJWT({ ...session })
+export async function createSession(session: Omit<Session, "sessionId"> & { sessionId?: string }) {
+  const { sessionId, ...claims } = session;
+  const token = await new SignJWT(claims)
+    .setJti(sessionId ?? randomUUID())
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
@@ -35,6 +40,15 @@ export async function createSession(session: Session) {
 export async function clearSession() {
   const cookieStore = await cookies();
   cookieStore.delete(COOKIE_NAME);
+}
+
+export async function getRequestIp() {
+  const requestHeaders = await headers();
+  const candidates = [
+    ...(requestHeaders.get("x-forwarded-for") ?? "").split(","),
+    requestHeaders.get("x-real-ip") ?? "",
+  ];
+  return candidates.map((candidate) => candidate.trim()).find((candidate) => isIP(candidate)) ?? null;
 }
 
 export async function getSession(): Promise<Session | null> {
@@ -58,8 +72,18 @@ export async function getSession(): Promise<Session | null> {
       name: payload.name,
       email: payload.email,
       role: payload.role,
+      sessionId: typeof payload.jti === "string"
+        ? payload.jti
+        : createHash("sha256").update(token).digest("hex"),
     };
   } catch {
     return null;
   }
+}
+
+export async function getSessionFingerprint() {
+  const session = await getSession();
+  return session
+    ? createHash("sha256").update(session.sessionId).digest("hex")
+    : null;
 }

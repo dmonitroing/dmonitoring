@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { signOut } from "@/app/actions";
-import { updatePassword, updateProfile } from "./actions";
+import { sendTelegramTestMessage, updatePassword, updateProfile } from "./actions";
 
 export default async function ProfilePage({
   searchParams,
@@ -34,7 +35,9 @@ export default async function ProfilePage({
           <span>DMonitoring</span>
         </a>
         <div className="app-nav-links">
+          <Link href="/">Home</Link>
           {session.role === "ADMIN" && <a href="/admin">Admin</a>}
+          {session.role === "ADMIN" && <a href="/dashboard/profile/ssh-keys">SSH keys</a>}
           <a href="/dashboard">Dashboard</a>
           <form action={signOut}><button className="logout-button" type="submit">Sign out</button></form>
         </div>
@@ -52,6 +55,16 @@ export default async function ProfilePage({
         {notice && <p className="success-box dashboard-message">{notice}</p>}
 
         <div className="settings-grid">
+          {session.role === "ADMIN" && (
+            <section className="settings-card">
+              <div className="settings-card-heading">
+                <h2>Regional probe access</h2>
+                <p>Manage administrator SSH keys used by the regional availability servers.</p>
+              </div>
+              <a className="button" href="/dashboard/profile/ssh-keys">Manage SSH keys</a>
+            </section>
+          )}
+
           <section className="settings-card">
             <div className="settings-card-heading">
               <h2>Account details</h2>
@@ -98,6 +111,9 @@ export default async function ProfilePage({
               <div className="settings-form">
                 <p className="success-box">Telegram is connected. Notifications are enabled for all your monitors.</p>
                 <span className="field-help">Connected on {user.telegramLinkedAt.toLocaleString()}.</span>
+                <form action={sendTelegramTestMessage}>
+                  <button className="button" type="submit">Send test message</button>
+                </form>
                 <a className="button" href="/dashboard/profile/telegram-link">Reconnect Telegram</a>
                 <span className="field-help">To disconnect, send /stop to the DMonitoring bot in Telegram.</span>
               </div>

@@ -45,7 +45,7 @@ async function handleMessage(message: TelegramMessage) {
         telegramLinkTokenHash: tokenHash,
         telegramLinkExpiresAt: { gt: now },
       },
-      select: { id: true, name: true },
+    select: { id: true, name: true, email: true, role: true },
     });
 
     if (!user) {
@@ -73,6 +73,17 @@ async function handleMessage(message: TelegramMessage) {
         return;
       }
 
+      await prisma.auditLog.create({
+        data: {
+          userId: user.id,
+          actorEmail: user.email,
+          actorRole: user.role,
+          action: "TELEGRAM_LINKED",
+          entityType: "USER",
+          entityId: user.id,
+          ipAddress: null,
+        },
+      });
       await reply(
         message.chat.id,
         `Готово, ${user.name}! Telegram подключён к DMonitoring. Теперь я буду присылать уведомления, когда твои мониторы переходят в DOWN или восстанавливаются.`,
@@ -93,6 +104,22 @@ async function handleMessage(message: TelegramMessage) {
   }
 
   if (normalizedCommand === "/help") {
+    const user = await prisma.user.findUnique({
+      where: { telegramChatId: chatId },
+      select: { id: true, email: true, role: true },
+    });
+    if (user) {
+      await prisma.auditLog.create({
+        data: {
+          userId: user.id,
+          actorEmail: user.email,
+          actorRole: user.role,
+          action: "TELEGRAM_HELP_REQUESTED",
+          entityType: "TELEGRAM_BOT",
+          ipAddress: null,
+        },
+      });
+    }
     await reply(
       message.chat.id,
       "DMonitoring — уведомления о состоянии сайтов и серверов.\n\n/status — сводка DOWN/UP по твоим мониторам.\n/stop — отключить Telegram-уведомления.\n\nПодключение выполняется в Profile settings на сайте DMonitoring.",
@@ -104,6 +131,9 @@ async function handleMessage(message: TelegramMessage) {
     const user = await prisma.user.findUnique({
       where: { telegramChatId: chatId },
       select: {
+        id: true,
+        email: true,
+        role: true,
         name: true,
         monitors: { select: { name: true, status: true } },
       },
@@ -112,6 +142,16 @@ async function handleMessage(message: TelegramMessage) {
       await reply(message.chat.id, "Этот чат ещё не подключён. Открой Profile settings в DMonitoring и нажми Connect Telegram.");
       return;
     }
+    await prisma.auditLog.create({
+      data: {
+        userId: user.id,
+        actorEmail: user.email,
+        actorRole: user.role,
+        action: "TELEGRAM_STATUS_REQUESTED",
+        entityType: "TELEGRAM_BOT",
+        ipAddress: null,
+      },
+    });
     const down = user.monitors.filter((monitor) => monitor.status === "DOWN");
     const up = user.monitors.filter((monitor) => monitor.status === "UP");
     const unknown = user.monitors.filter((monitor) => monitor.status === "UNKNOWN");
@@ -128,6 +168,10 @@ async function handleMessage(message: TelegramMessage) {
   }
 
   if (normalizedCommand === "/stop") {
+    const user = await prisma.user.findUnique({
+      where: { telegramChatId: chatId },
+      select: { id: true, email: true, role: true },
+    });
     const result = await prisma.user.updateMany({
       where: { telegramChatId: chatId },
       data: {
@@ -137,6 +181,19 @@ async function handleMessage(message: TelegramMessage) {
         telegramLinkExpiresAt: null,
       },
     });
+    if (user && result.count) {
+      await prisma.auditLog.create({
+        data: {
+          userId: user.id,
+          actorEmail: user.email,
+          actorRole: user.role,
+          action: "TELEGRAM_UNLINKED",
+          entityType: "USER",
+          entityId: user.id,
+          ipAddress: null,
+        },
+      });
+    }
     await reply(
       message.chat.id,
       result.count ? "Telegram-уведомления отключены. Подключить их снова можно в профиле DMonitoring." : "Этот чат не подключён к DMonitoring.",
@@ -144,6 +201,22 @@ async function handleMessage(message: TelegramMessage) {
     return;
   }
 
+  const user = await prisma.user.findUnique({
+    where: { telegramChatId: chatId },
+    select: { id: true, email: true, role: true },
+  });
+  if (user) {
+    await prisma.auditLog.create({
+      data: {
+        userId: user.id,
+        actorEmail: user.email,
+        actorRole: user.role,
+        action: "TELEGRAM_UNKNOWN_COMMAND",
+        entityType: "TELEGRAM_BOT",
+        ipAddress: null,
+      },
+    });
+  }
   await reply(message.chat.id, "Неизвестная команда. Напиши /help.");
 }
 

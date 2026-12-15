@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { z } from "zod";
 import { MonitorStatus, MonitorType, type Monitor } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { normalizeMonitorTags } from "@/lib/monitor-tags";
 import { sendTelegramMessage } from "@/lib/telegram";
 
 const monitorInputSchema = z.object({
@@ -18,6 +19,7 @@ const monitorInputSchema = z.object({
   telegramChatId: z.string().trim().max(128).optional(),
   checkType: z.enum(["HTTP", "TCP", "ICMP", "MAIL", "CUSTOM"]).optional(),
   customExpectedOutput: z.string().trim().max(4096).optional(),
+  tags: z.string().max(512).optional(),
 });
 
 const dnsOverHttpsResponseSchema = z.object({
@@ -33,6 +35,7 @@ export type ParsedMonitorInput = {
   notifyEmail: boolean;
   telegramChatId: string | null;
   customExpectedOutput: string | null;
+  tags: string[];
 };
 
 function isPublicAddress(address: string) {
@@ -169,6 +172,7 @@ export async function parseMonitorInput(input: unknown): Promise<ParsedMonitorIn
   if (!parsed.success) throw new Error("Check the monitor details and try again");
 
   const { name, target, port, notifyEmail, telegramChatId, checkType, customExpectedOutput } = parsed.data;
+  const tags = normalizeMonitorTags(parsed.data.tags);
   let normalizedTarget: string;
   let type: MonitorType;
   let normalizedPort: number | null;
@@ -266,6 +270,7 @@ export async function parseMonitorInput(input: unknown): Promise<ParsedMonitorIn
     notifyEmail,
     telegramChatId: telegramChatId || null,
     customExpectedOutput: type === MonitorType.CUSTOM ? customExpectedOutput ?? null : null,
+    tags,
   };
 }
 

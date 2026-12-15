@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { recordAuditEvent } from "@/lib/audit-log";
 import { parseSubscriptionPlan, PLAN_DETAILS } from "@/lib/plans";
 import { prisma } from "@/lib/prisma";
 
@@ -18,6 +19,16 @@ export async function completeDemoCheckout(formData: FormData) {
   await prisma.user.update({
     where: { id: session.id },
     data: { plan },
+  });
+  await recordAuditEvent(session, {
+    action: "DEMO_PAYMENT_COMPLETED",
+    entityType: "SUBSCRIPTION_PLAN",
+    entityId: plan,
+    details: {
+      plan,
+      amount: PLAN_DETAILS[plan].price,
+      currency: "USD",
+    },
   });
 
   revalidatePath("/dashboard");

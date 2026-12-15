@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { signOut } from "@/app/actions";
 import { createMonitor, deleteMonitor } from "@/app/dashboard/actions";
+import { MonitorTypeFields } from "@/app/dashboard/MonitorTypeFields";
 import { PLAN_DETAILS } from "@/lib/plans";
 import { prisma } from "@/lib/prisma";
 import { ServiceStatusChart } from "@/app/components/ServiceStatusChart";
@@ -9,12 +11,12 @@ import { ServiceStatusChart } from "@/app/components/ServiceStatusChart";
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; notice?: string }>;
+  searchParams: Promise<{ error?: string; notice?: string; tag?: string }>;
 }) {
   const session = await getSession();
   if (!session) redirect("/sign-in");
 
-  const [{ error, notice }, monitors, user] = await Promise.all([
+  const [{ error, notice, tag: requestedTag }, monitors, user] = await Promise.all([
     searchParams,
     prisma.monitor.findMany({
       where: { userId: session.id },
@@ -35,6 +37,12 @@ export default async function DashboardPage({
   const upMonitors = monitors.filter((monitor) => monitor.status === "UP").length;
   const downMonitors = monitors.filter((monitor) => monitor.status === "DOWN").length;
   const unknownMonitors = monitors.filter((monitor) => monitor.status === "UNKNOWN").length;
+  const availableTags = [...new Set(monitors.flatMap((monitor) => monitor.tags))].sort((a, b) => a.localeCompare(b));
+  const normalizedRequestedTag = requestedTag?.trim().toLowerCase() ?? "";
+  const selectedTag = availableTags.includes(normalizedRequestedTag) ? normalizedRequestedTag : "";
+  const visibleMonitors = selectedTag
+    ? monitors.filter((monitor) => monitor.tags.includes(selectedTag))
+    : monitors;
 
   return (
     <main className="app-shell">
@@ -44,7 +52,9 @@ export default async function DashboardPage({
           <span>DMonitoring</span>
         </a>
         <div className="app-nav-links">
+          <Link href="/">Home</Link>
           <a href="/pricing">Pricing</a>
+          {user.plan !== "FREE" && <a href="/dashboard/regional-check">Regional check</a>}
           <a href="/dashboard/profile">Profile</a>
           {session.role === "ADMIN" && <a href="/admin">Admin</a>}
           <form action={signOut}><button className="logout-button" type="submit">Sign out</button></form>
@@ -72,6 +82,16 @@ export default async function DashboardPage({
           </article>
         </section>
 
+        {user.plan !== "FREE" && (
+          <section className="regional-check-promo">
+            <div>
+              <h2>Check from multiple regions</h2>
+              <p>Compare the response to one of your HTTP monitors from available regional servers.</p>
+            </div>
+            <a className="button button-secondary" href="/dashboard/regional-check">Run regional check</a>
+          </section>
+        )}
+
         {error && <p className="error-box dashboard-message">{error}</p>}
         {notice && <p className="success-box dashboard-message">{notice}</p>}
 
@@ -93,16 +113,11 @@ export default async function DashboardPage({
                 Website URL or server IP/hostname
                 <input name="target" required maxLength={2048} placeholder="https://example.com or 203.0.113.10" />
               </label>
-              <label className="field">
-                Check type
-                <select name="checkType" defaultValue="HTTP">
-                  <option value="HTTP">HTTP / HTTPS</option>
-                  <option value="TCP">TCP port</option>
-                  <option value="ICMP">ICMP ping</option>
-                  <option value="MAIL">Mail server</option>
-                  <option value="CUSTOM">Custom output</option>
-                </select>
-              </label>
+              <MonitorTypeFields
+                initialType="HTTP"
+                initialPort={null}
+                initialCustomExpectedOutput={null}
+              />
               <label className="field">
                 Check interval (seconds)
                 {user.plan === "FREE" ? (
@@ -116,12 +131,9 @@ export default async function DashboardPage({
                 )}
               </label>
               <label className="field">
-                Expected custom output
-                <input name="customExpectedOutput" maxLength={4096} placeholder='Required only for "Custom output"' />
-              </label>
-              <label className="field">
-                TCP port (for IP/hostname checks)
-                <input name="port" type="number" min={1} max={65535} defaultValue={443} />
+                Tags
+                <input name="tags" maxLength={512} placeholder="production, api, website" />
+                <span className="field-help">Comma-separated; up to 10 tags, 32 characters each.</span>
               </label>
               <label className="checkbox-field">
                 <input name="notifyEmail" type="checkbox" defaultChecked />
@@ -142,12 +154,29 @@ export default async function DashboardPage({
               <h2>Your monitors</h2>
               <p>Checks run automatically once a minute.</p>
             </div>
+            {availableTags.length > 0 && (
+              <form method="get" action="/dashboard" className="monitor-tag-filter">
+                <label className="field">
+                  Filter by tag
+                  <select name="tag" defaultValue={selectedTag}>
+                    <option value="">All monitors</option>
+                    {availableTags.map((tag) => <option value={tag} key={tag}>{tag}</option>)}
+                  </select>
+                </label>
+                <button className="table-action" type="submit">Filter</button>
+                {selectedTag && <a className="table-action" href="/dashboard">Clear</a>}
+              </form>
+            )}
           </div>
           {monitors.length === 0 ? (
             <div className="empty-state">No monitors yet. Add a website or server above to get started.</div>
+          ) : visibleMonitors.length === 0 ? (
+            <div className="empty-state">
+              No monitors have the “{selectedTag}” tag. <a href="/dashboard">Show all monitors</a>
+            </div>
           ) : (
             <div className="monitor-list">
-              {monitors.map((monitor) => (
+              {visibleMonitors.map((monitor) => (
                 (() => {
                   const checks = [...monitor.checks].reverse();
                   const uptime = checks.length
@@ -161,6 +190,15 @@ export default async function DashboardPage({
                       <span className={`status-badge ${monitor.status.toLowerCase()}`}>{monitor.status}</span>
                     </div>
                     <p>{monitor.target}{monitor.port ? `:${monitor.port}` : ""}</p>
+                    {monitor.tags.length > 0 && (
+                      <div className="monitor-tags">
+                        {monitor.tags.map((tag) => (
+                          <a className="monitor-tag" href={`/dashboard?tag=${encodeURIComponent(tag)}`} key={tag}>
+                            {tag}
+                          </a>
+                        ))}
+                      </div>
+                    )}
                     <span className="monitor-meta">
                       {monitor.lastCheckedAt
                         ? `Last checked ${monitor.lastCheckedAt.toLocaleString()}`

@@ -3,7 +3,8 @@
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { createSession, clearSession } from "@/lib/auth";
+import { createSession, clearSession, getSession } from "@/lib/auth";
+import { recordAuditEvent } from "@/lib/audit-log";
 import { prisma } from "@/lib/prisma";
 
 const registerSchema = z.object({
@@ -33,6 +34,11 @@ export async function register(formData: FormData) {
     },
   });
 
+  await recordAuditEvent(user, {
+    action: "USER_REGISTERED",
+    entityType: "USER",
+    entityId: user.id,
+  });
   await createSession({
     id: user.id,
     name: user.name,
@@ -48,9 +54,25 @@ export async function signIn(formData: FormData) {
 
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || user.blocked || !(await bcrypt.compare(password, user.password))) {
+    await recordAuditEvent({
+      id: null,
+      email: email.slice(0, 254) || "unknown",
+      role: null,
+    }, {
+      action: "LOGIN_FAILED",
+      entityType: user ? "USER" : undefined,
+      entityId: user?.id,
+      targetUserId: user?.id,
+      details: { reason: user?.blocked ? "blocked_account" : user ? "invalid_credentials" : "unknown_account" },
+    });
     redirect("/sign-in?error=Invalid+email+or+password");
   }
 
+  await recordAuditEvent(user, {
+    action: "LOGIN_SUCCEEDED",
+    entityType: "USER",
+    entityId: user.id,
+  });
   await createSession({
     id: user.id,
     name: user.name,
@@ -61,6 +83,14 @@ export async function signIn(formData: FormData) {
 }
 
 export async function signOut() {
+  const session = await getSession();
+  if (session) {
+    await recordAuditEvent(session, {
+      action: "LOGOUT",
+      entityType: "USER",
+      entityId: session.id,
+    });
+  }
   await clearSession();
   redirect("/");
 }
