@@ -12,6 +12,12 @@ enum Role {
   ADMIN
 }
 
+enum SubscriptionPlan {
+  FREE
+  PRO
+  BUSINESS
+}
+
 enum MonitorType {
   HTTP
   TCP
@@ -24,34 +30,35 @@ enum MonitorStatus {
 }
 
 model User {
-  id        String   @id @default(cuid())
+  id        String           @id @default(cuid())
   name      String
-  email     String   @unique
+  email     String           @unique
   password  String
-  role      Role     @default(USER)
-  blocked   Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  role      Role             @default(USER)
+  plan      SubscriptionPlan @default(FREE)
+  blocked   Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
   monitors  Monitor[]
 }
 
 model Monitor {
-  id              String        @id @default(cuid())
-  userId          String
-  name            String
-  target          String
-  type            MonitorType
-  port            Int?
-  status          MonitorStatus @default(UNKNOWN)
-  lastCheckedAt   DateTime?
-  responseTimeMs  Int?
-  statusCode      Int?
-  lastError       String?
-  notifyEmail     Boolean       @default(true)
-  telegramChatId  String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String        @id @default(cuid())
+  userId         String
+  name           String
+  target         String
+  type           MonitorType
+  port           Int?
+  status         MonitorStatus @default(UNKNOWN)
+  lastCheckedAt  DateTime?
+  responseTimeMs Int?
+  statusCode     Int?
+  lastError      String?
+  notifyEmail    Boolean       @default(true)
+  telegramChatId String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([lastCheckedAt])

@@ -19,6 +19,11 @@ URL for a website check, or an IP address/hostname for a TCP port check (port
 443 by default). Checks run once a minute when deployed on Vercel. The scheduled
 route can also be called by an external scheduler:
 
+The Free, Pro, and Business plans allow 10, 50, and 200 monitors respectively.
+Administrators can assign a plan to each account from the administration page.
+Changing to a plan with a lower limit does not remove existing monitors, but
+prevents adding more until usage is below the new limit.
+
 A valid hostname can be added even while its DNS is unavailable, so the monitor
 can report DNS outages. Network checks still reject private or local addresses.
 
