@@ -123,10 +123,6 @@ export default async function DashboardPage({
                 TCP port (for IP/hostname checks)
                 <input name="port" type="number" min={1} max={65535} defaultValue={443} />
               </label>
-              <label className="field">
-                Telegram chat ID (optional)
-                <input name="telegramChatId" inputMode="numeric" placeholder="123456789" />
-              </label>
               <label className="checkbox-field">
                 <input name="notifyEmail" type="checkbox" defaultChecked />
                 Email me when this monitor goes down or recovers

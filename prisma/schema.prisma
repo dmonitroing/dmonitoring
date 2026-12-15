@@ -38,6 +38,10 @@ model User {
   email     String           @unique
   notificationEmail String?
   emailNotifications Boolean @default(true)
+  telegramChatId String? @unique
+  telegramLinkTokenHash String? @unique
+  telegramLinkExpiresAt DateTime?
+  telegramLinkedAt DateTime?
   password  String
   role      Role             @default(USER)
   plan      SubscriptionPlan @default(FREE)

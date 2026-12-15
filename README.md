@@ -83,3 +83,27 @@ The seed credentials are controlled by `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADM
 - `npm run lint` - run ESLint
 - `npm run db:migrate` - create/apply a development migration
 - `npm run db:seed` - seed the initial administrator
+
+## Telegram notifications
+
+The application sends a Telegram message when a monitor changes to DOWN or recovers.
+A user connects one private Telegram chat from **Profile settings → Connect Telegram**;
+the one-time deep link expires after 10 minutes.
+
+Configure `TELEGRAM_BOT_TOKEN` in the application's `.env` file using the token
+issued by BotFather. Apply database changes with `npx prisma migrate deploy`
+and regenerate the client with `npx prisma generate`.
+
+Run the Telegram polling worker in a separate, persistent process:
+
+```bash
+npm run telegram:bot
+```
+
+Keep this worker running alongside the Next.js application. Only one polling worker
+should run for a bot token at a time. The worker uses Telegram long polling and
+removes any configured webhook when it starts. In production, run it as a separate
+long-lived service/container; do not rely on a serverless function for polling.
+
+Available bot commands: `/start` (connect), `/status` (monitor summary),
+`/help`, and `/stop` (disconnect).

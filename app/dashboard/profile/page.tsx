@@ -21,6 +21,7 @@ export default async function ProfilePage({
         email: true,
         notificationEmail: true,
         emailNotifications: true,
+        telegramLinkedAt: true,
       },
     }),
   ]);
@@ -86,6 +87,27 @@ export default async function ProfilePage({
               </label>
               <button className="button" type="submit">Save account</button>
             </form>
+          </section>
+
+          <section className="settings-card">
+            <div className="settings-card-heading">
+              <h2>Telegram notifications</h2>
+              <p>Receive a Telegram message when one of your monitors goes down or recovers.</p>
+            </div>
+            {user.telegramLinkedAt ? (
+              <div className="settings-form">
+                <p className="success-box">Telegram is connected. Notifications are enabled for all your monitors.</p>
+                <span className="field-help">Connected on {user.telegramLinkedAt.toLocaleString()}.</span>
+                <a className="button" href="/dashboard/profile/telegram-link">Reconnect Telegram</a>
+                <span className="field-help">To disconnect, send /stop to the DMonitoring bot in Telegram.</span>
+              </div>
+            ) : (
+              <div className="settings-form">
+                <p>Telegram is not connected yet.</p>
+                <a className="button" href="/dashboard/profile/telegram-link">Connect Telegram</a>
+                <span className="field-help">The connection link is valid for 10 minutes and can only be used once.</span>
+              </div>
+            )}
           </section>
 
           <section className="settings-card">

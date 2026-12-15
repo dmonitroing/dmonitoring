@@ -10,7 +10,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
-    "db:setup": "prisma generate && prisma migrate deploy && npm run db:seed"
+    "db:setup": "prisma generate && prisma migrate deploy && npm run db:seed",
+    "telegram:bot": "node --env-file=.env --import tsx scripts/telegram-bot.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

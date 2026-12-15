@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { z } from "zod";
 import { MonitorStatus, MonitorType, type Monitor } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { sendTelegramMessage } from "@/lib/telegram";
 
 const monitorInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -352,22 +353,20 @@ async function sendEmail(monitor: Monitor, down: boolean, details: string) {
 }
 
 async function sendTelegram(monitor: Monitor, down: boolean, details: string) {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  if (!token || !monitor.telegramChatId) {
-    throw new Error("TELEGRAM_BOT_TOKEN and a Telegram chat ID must be configured");
-  }
-
-  const state = down ? "is DOWN" : "has recovered";
-  const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      chat_id: monitor.telegramChatId,
-      text: `${monitor.name} (${monitor.target}) ${state}.${details ? `\nDetails: ${details}` : ""}`,
-    }),
-    signal: AbortSignal.timeout(10_000),
+  const user = await prisma.user.findUnique({
+    where: { id: monitor.userId },
+    select: { telegramChatId: true },
   });
-  if (!response.ok) throw new Error(`Telegram API returned HTTP ${response.status}`);
+  const chatId = monitor.telegramChatId ?? user?.telegramChatId;
+  if (!chatId) return;
+
+  const text = [
+    down ? "🔴 DMonitoring: монитор недоступен" : "🟢 DMonitoring: монитор восстановлен",
+    monitor.name,
+    monitor.target,
+    details ? `Подробности: ${details}` : null,
+  ].filter(Boolean).join("\n");
+  await sendTelegramMessage(chatId, text);
 }
 
 function checkIcmp(target: string) {
@@ -477,7 +476,7 @@ export async function checkMonitor(monitor: Monitor) {
     const details = lastError ?? (statusCode ? `HTTP ${statusCode}` : "");
     const deliveries = [
       ...(monitor.notifyEmail ? [["email", () => sendEmail(monitor, down, details)] as const] : []),
-      ...(monitor.telegramChatId ? [["Telegram", () => sendTelegram(monitor, down, details)] as const] : []),
+      ["Telegram", () => sendTelegram(monitor, down, details)] as const,
     ];
     await Promise.all(deliveries.map(async ([channel, send]) => {
       try {

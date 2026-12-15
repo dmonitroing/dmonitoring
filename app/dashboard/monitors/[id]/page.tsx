@@ -174,14 +174,6 @@ export default async function MonitorPage({
                 defaultValue={monitor.port ?? 443}
               />
             </label>
-            <label className="field">
-              Telegram chat ID (optional)
-              <input
-                name="telegramChatId"
-                inputMode="numeric"
-                defaultValue={monitor.telegramChatId ?? ""}
-              />
-            </label>
             <label className="checkbox-field">
               <input name="notifyEmail" type="checkbox" defaultChecked={monitor.notifyEmail} />
               Email me when this monitor goes down or recovers
