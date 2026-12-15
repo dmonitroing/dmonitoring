@@ -9,6 +9,7 @@ export default function Home() {
           <span>DMonitoring</span>
         </Link>
         <div className="nav-actions">
+          <a className="text-link" href="/pricing">Pricing</a>
           <a className="text-link" href="/sign-in">Sign in</a>
           <a className="button button-small" href="/sign-up">Create account</a>
         </div>

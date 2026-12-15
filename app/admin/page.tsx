@@ -83,6 +83,8 @@ export default async function AdminPage() {
                   </td>
                   <td>{user.blocked ? "Blocked" : "Active"}</td>
                   <td>
+                            <a className="table-action" href={`/admin/users/${user.id}`}>Edit user</a>
+                            {" "}
                     <form action={setUserPlan} className="plan-form">
                       <input type="hidden" name="id" value={user.id} />
                       <select name="plan" defaultValue={user.plan} aria-label={`Plan for ${user.email}`}>
