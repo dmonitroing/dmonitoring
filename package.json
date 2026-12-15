@@ -11,7 +11,8 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "db:setup": "prisma generate && prisma migrate deploy && npm run db:seed",
-    "telegram:bot": "node --env-file=.env --import tsx scripts/telegram-bot.ts"
+    "telegram:bot": "node --env-file=.env --import tsx scripts/telegram-bot.ts",
+    "monitor:cron": "node --env-file=.env scripts/local-monitor-cron.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
