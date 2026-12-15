@@ -107,6 +107,75 @@ tr:last-child td { border-bottom: 0; }
 .success-box { border: 1px solid #b5dfc5; border-radius: 8px; padding: 12px; background: #effaf3; color: #12683e; font-size: 14px; }
 .dashboard-message { margin: 20px 0; }
 .empty-state, .limit-message { border: 1px dashed #cad7d0; border-radius: 12px; padding: 28px; color: #68776f; background: white; }
+.panel-link { display: inline-block; margin-top: 10px; color: var(--green-dark); font-size: 13px; font-weight: 800; }
+.panel-link:hover { text-decoration: underline; }
+.pricing-page { min-height: 100vh; width: min(1120px, calc(100% - 40px)); margin: 0 auto; padding-bottom: 96px; }
+.pricing-nav { height: 82px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.pricing-heading { max-width: 680px; margin: 0 auto; padding: 72px 0 42px; text-align: center; }
+.pricing-heading h1 { margin: 16px 0 14px; font-size: clamp(44px, 7vw, 72px); line-height: 1; letter-spacing: -.06em; }
+.pricing-heading p { margin: 0 auto; max-width: 560px; color: #68776f; font-size: 18px; line-height: 1.6; }
+.pricing-error { max-width: 680px; margin: 0 auto 20px; }
+.pricing-grid { display: grid; grid-template-columns: repeat(3, 1fr); align-items: stretch; gap: 18px; }
+.pricing-card { position: relative; display: flex; flex-direction: column; min-height: 530px; border: 1px solid var(--line); border-radius: 16px; background: white; padding: 30px; box-shadow: 0 18px 50px rgba(16,34,25,.05); }
+.pricing-card-popular { border: 2px solid var(--green); box-shadow: 0 24px 70px rgba(27,143,85,.12); }
+.popular-label { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); border-radius: 999px; background: var(--green); color: white; padding: 7px 13px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.pricing-card-header h2 { margin: 0 0 8px; font-size: 25px; letter-spacing: -.03em; }
+.pricing-card-header p { min-height: 66px; margin: 0; color: #68776f; line-height: 1.55; }
+.price { height: 96px; display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.price strong { font-size: 52px; letter-spacing: -.06em; }
+.price span { align-self: flex-end; margin: 0 0 28px 7px; color: #68776f; }
+.feature-list { display: grid; gap: 12px; margin: 24px 0; padding: 0; list-style: none; }
+.feature-list li { display: flex; align-items: center; gap: 9px; color: #53665b; font-size: 14px; }
+.feature-list li span { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: #def2e7; color: #12683e; font-size: 12px; font-weight: 900; }
+.pricing-button { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; margin-top: auto; border-radius: 8px; background: var(--green); color: white; font-weight: 800; box-shadow: 0 8px 24px rgba(27,143,85,.14); }
+.pricing-button:hover { background: var(--green-dark); }
+.pricing-button-secondary { border: 1px solid var(--line); background: white; color: var(--foreground); box-shadow: none; }
+.pricing-button-secondary:hover { background: #f8faf9; }
+.checkout-page { min-height: 100vh; background: #edf3ef; }
+.checkout-nav { height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 max(20px, calc((100% - 1120px) / 2)); border-bottom: 1px solid var(--line); background: white; }
+.checkout-layout { width: min(1120px, calc(100% - 40px)); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; padding: 48px 0 72px; }
+.checkout-form-card { border: 1px solid var(--line); border-radius: 16px; background: white; padding: 36px; box-shadow: 0 24px 70px rgba(16,34,25,.07); }
+.checkout-form-card h1 { margin: 12px 0 6px; font-size: 36px; letter-spacing: -.04em; }
+.checkout-subtitle { margin: 0 0 28px; color: #68776f; }
+.checkout-form { display: grid; gap: 20px; }
+.payment-method { border: 0; margin: 0; padding: 0; }
+.payment-method legend { margin-bottom: 10px; font-size: 14px; font-weight: 800; }
+.payment-option { min-height: 74px; display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; cursor: pointer; }
+.payment-option-selected { border: 2px solid var(--green); background: #f7fbf8; }
+.payment-option input { accent-color: var(--green); }
+.payment-option-icon { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--green-dark); }
+.payment-option strong, .payment-option small { display: block; }
+.payment-option small { margin-top: 4px; color: #68776f; }
+.card-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.card-number-field { grid-column: 1 / -1; }
+.checkout-button { width: 100%; margin-top: 2px; }
+.checkout-security { margin: -8px 0 0; text-align: center; color: #7a8880; font-size: 12px; }
+.order-summary { align-self: start; border: 1px solid var(--line); border-radius: 16px; background: #f9fbfa; padding: 28px; }
+.order-summary h2 { margin: 0 0 22px; font-size: 20px; }
+.summary-plan { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 20px; }
+.summary-plan-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: var(--foreground); color: white; font-size: 18px; font-weight: 900; }
+.summary-plan strong, .summary-plan span { display: block; }
+.summary-plan span { margin-top: 4px; color: #68776f; font-size: 12px; }
+.order-summary ul { display: grid; gap: 10px; margin: 20px 0 24px; padding: 0; list-style: none; }
+.order-summary li { color: #53665b; font-size: 13px; }
+.order-summary li span { margin-right: 8px; color: var(--green-dark); font-weight: 900; }
+.summary-row, .summary-total { display: flex; justify-content: space-between; }
+.summary-row { margin-bottom: 10px; color: #68776f; font-size: 14px; }
+.summary-total { align-items: end; margin-top: 18px; border-top: 1px solid var(--line); padding-top: 18px; }
+.summary-total strong { font-size: 24px; }
+.profile-content { max-width: 1120px; }
+.settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.settings-card { border: 1px solid var(--line); border-radius: 12px; background: white; padding: 28px; }
+.settings-card-heading { border-bottom: 1px solid var(--line); margin-bottom: 22px; padding-bottom: 18px; }
+.settings-card-heading h2 { margin: 0; font-size: 22px; letter-spacing: -.03em; }
+.settings-card-heading p { margin: 7px 0 0; color: #68776f; }
+.settings-form { display: grid; gap: 16px; }
+.settings-form select { width: 100%; height: 48px; border: 1px solid #cad7d0; border-radius: 8px; padding: 0 14px; background: white; color: var(--foreground); }
+.settings-form .button { justify-self: start; margin-top: 4px; }
+.field-help { color: #7a8880; font-size: 12px; font-weight: 500; }
+.admin-user-card { max-width: 760px; }
+.admin-user-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-user-form .checkbox-field, .admin-user-form .button { grid-column: 1 / -1; }
 @media (max-width: 700px) {
   .site-shell { width: min(100% - 28px, 1120px); }
   .nav { height: 68px; }
@@ -125,6 +194,24 @@ tr:last-child td { border-bottom: 0; }
   .monitor-form { grid-template-columns: 1fr; padding: 18px; }
   .monitor-card { align-items: start; padding: 16px; }
   .section-heading { align-items: start; }
+  .pricing-page { width: min(100% - 28px, 1120px); }
+  .pricing-nav { height: 68px; }
+  .pricing-nav .text-link { display: none; }
+  .pricing-heading { padding: 52px 0 32px; }
+  .pricing-heading h1 { font-size: 48px; }
+  .pricing-grid { grid-template-columns: 1fr; gap: 28px; }
+  .pricing-card { min-height: 500px; }
+  .checkout-nav { height: 68px; padding: 0 14px; }
+  .checkout-nav .text-link { font-size: 12px; }
+  .checkout-layout { width: min(100% - 28px, 1120px); grid-template-columns: 1fr; padding: 24px 0 48px; }
+  .checkout-form-card { padding: 22px 18px; }
+  .checkout-form-card h1 { font-size: 30px; }
+  .card-fields { grid-template-columns: 1fr; }
+  .card-number-field { grid-column: auto; }
+  .order-summary { order: -1; }
+  .settings-grid, .admin-user-form { grid-template-columns: 1fr; }
+  .admin-user-form .checkbox-field, .admin-user-form .button { grid-column: auto; }
+  .settings-card { padding: 20px 18px; }
 }
 @media (min-width: 701px) and (max-width: 900px) {
   .dashboard-grid.dashboard-summary-grid { grid-template-columns: repeat(3, 1fr); }

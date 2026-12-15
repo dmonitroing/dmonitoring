@@ -37,6 +37,8 @@ export default async function DashboardPage({
           <span>DMonitoring</span>
         </a>
         <div className="app-nav-links">
+          <a href="/pricing">Pricing</a>
+          <a href="/dashboard/profile">Profile</a>
           {session.role === "ADMIN" && <a href="/admin">Admin</a>}
           <form action={signOut}><button className="logout-button" type="submit">Sign out</button></form>
         </div>
@@ -59,6 +61,7 @@ export default async function DashboardPage({
           <article className="panel">
             <span>Subscription plan</span>
             <strong>{PLAN_DETAILS[user.plan].label}</strong>
+            <a className="panel-link" href="/pricing">Manage plan</a>
           </article>
         </section>
 

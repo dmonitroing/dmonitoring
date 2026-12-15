@@ -278,7 +278,9 @@ async function sendEmail(monitor: Monitor, down: boolean, details: string) {
   if (!apiKey || !from) throw new Error("RESEND_API_KEY and EMAIL_FROM must be configured");
 
   const user = await prisma.user.findUniqueOrThrow({ where: { id: monitor.userId } });
+  if (!user.emailNotifications) return;
   const state = down ? "is DOWN" : "has recovered";
+  const recipient = user.notificationEmail?.trim() || user.email;
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -287,7 +289,7 @@ async function sendEmail(monitor: Monitor, down: boolean, details: string) {
     },
     body: JSON.stringify({
       from,
-      to: [user.email],
+      to: [recipient],
       subject: `DMonitoring: ${monitor.name} ${state}`,
       text: `${monitor.name} (${monitor.target}) ${state}.${details ? `\nDetails: ${details}` : ""}`,
     }),

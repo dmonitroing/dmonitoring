@@ -30,6 +30,7 @@ export default async function MonitorPage({
         <div className="app-nav-links">
           {session.role === "ADMIN" && <a href="/admin">Admin</a>}
           <a href="/dashboard">Dashboard</a>
+          <a href="/dashboard/profile">Profile</a>
           <form action={signOut}><button className="logout-button" type="submit">Sign out</button></form>
         </div>
       </nav>
