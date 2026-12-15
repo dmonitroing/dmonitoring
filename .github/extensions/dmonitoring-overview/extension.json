@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "dmonitoring-overview",
+      "displayName": "DMonitoring overview",
+      "description": "Explain DMonitoring's monitor-check workflow, status transitions, and operational limits.",
+      "actions": [
+        {
+          "name": "get_check_flow",
+          "description": "Return the repository's monitor-check workflow and source files."
+        }
+      ]
+    }
+  ]
+}
