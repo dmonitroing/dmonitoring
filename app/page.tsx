@@ -1,6 +1,26 @@
 import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import { PublicStatusPanel } from "@/app/components/PublicStatusPanel";
 
-export default function Home() {
+export default async function Home() {
+  const publicMonitors = await prisma.publicMonitor.findMany({
+    where: { active: true },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    include: {
+      checks: {
+        orderBy: { checkedAt: "desc" },
+        take: 24,
+      },
+    },
+  });
+  const upCount = publicMonitors.filter((monitor) => monitor.status === "UP").length;
+  const downCount = publicMonitors.filter((monitor) => monitor.status === "DOWN").length;
+  const averageResponse =
+    publicMonitors.filter((monitor) => monitor.responseTimeMs !== null).reduce(
+      (total, monitor) => total + (monitor.responseTimeMs ?? 0),
+      0,
+    ) / Math.max(1, publicMonitors.filter((monitor) => monitor.responseTimeMs !== null).length);
+
   return (
     <main className="site-shell">
       <nav className="nav">
@@ -16,28 +36,48 @@ export default function Home() {
       </nav>
 
       <section className="hero">
-        <div className="eyebrow">Infrastructure visibility, 24/7</div>
-        <h1>Know when your systems need you.</h1>
-        <p className="hero-copy">
-          Monitor websites, servers, cloud services, and important accounts from one clear,
-          reliable control panel.
-        </p>
-        <div className="hero-actions">
-          <a className="button" href="/sign-up">Start monitoring</a>
-          <a className="button button-secondary" href="/sign-in">Open dashboard</a>
+        <div className="hero-copy-wrap">
+          <div className="eyebrow">Infrastructure visibility, 24/7</div>
+          <h1>Know when your systems need you.</h1>
+          <p className="hero-copy">
+            Monitor websites, servers, cloud services, and important accounts from one clear,
+            reliable control panel.
+          </p>
+          <div className="hero-actions">
+            <a className="button" href="/sign-up">Start monitoring</a>
+            <a className="button button-secondary" href="/sign-in">Open dashboard</a>
+          </div>
         </div>
+        <section className="status-card" aria-label="Monitoring overview">
+          <div className="status-header">
+            <div><span className="status-dot" />All systems operational</div>
+            <span>Live overview</span>
+          </div>
+          <div className="metrics">
+            <div><strong>{publicMonitors.length ? `${Math.round((upCount / publicMonitors.length) * 100)}%` : "—"}</strong><span>Availability</span></div>
+            <div><strong>{publicMonitors.length ? `${Math.round(averageResponse)} ms` : "—"}</strong><span>Response time</span></div>
+            <div><strong>{downCount ? `${downCount} down` : "24/7"}</strong><span>Active checks</span></div>
+          </div>
+        </section>
       </section>
 
-      <section className="status-card" aria-label="Monitoring overview">
-        <div className="status-header">
-          <div><span className="status-dot" />All systems operational</div>
-          <span>Live overview</span>
-        </div>
-        <div className="metrics">
-          <div><strong>99.99%</strong><span>Availability</span></div>
-          <div><strong>42 ms</strong><span>Response time</span></div>
-          <div><strong>24/7</strong><span>Active checks</span></div>
-        </div>
+      <section className="public-status-section" aria-labelledby="public-status-title">
+        <PublicStatusPanel
+          initialMonitors={publicMonitors.map((monitor) => ({
+            id: monitor.id,
+            name: monitor.name,
+            target: monitor.target,
+            iconUrl: monitor.iconUrl,
+            status: monitor.status,
+            responseTimeMs: monitor.responseTimeMs,
+            checks: monitor.checks.map((check) => ({
+              id: check.id,
+              status: check.status,
+              responseTimeMs: check.responseTimeMs,
+              checkedAt: check.checkedAt.toISOString(),
+            })),
+          }))}
+        />
       </section>
 
       <section className="features">

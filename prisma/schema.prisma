@@ -21,6 +21,9 @@ enum SubscriptionPlan {
 enum MonitorType {
   HTTP
   TCP
+  ICMP
+  MAIL
+  CUSTOM
 }
 
 enum MonitorStatus {
@@ -42,6 +45,7 @@ model User {
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
   monitors  Monitor[]
+  publicStatusComments PublicMonitorComment[]
 }
 
 model Monitor {
@@ -58,10 +62,98 @@ model Monitor {
   lastError      String?
   notifyEmail    Boolean       @default(true)
   telegramChatId String?
+  checkIntervalSeconds Int @default(900)
+  customExpectedOutput String?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checks         MonitorCheck[]
 
   @@index([userId, createdAt])
   @@index([lastCheckedAt])
+}
+
+model MonitorCheck {
+  id             String        @id @default(cuid())
+  monitorId      String
+  status         MonitorStatus
+  responseTimeMs Int?
+  statusCode     Int?
+  lastError      String?
+  checkedAt      DateTime      @default(now())
+  monitor        Monitor       @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@index([monitorId, checkedAt])
+}
+
+model PublicMonitor {
+  id             String             @id @default(cuid())
+  name           String
+  target         String
+  iconUrl        String?
+  status         MonitorStatus      @default(UNKNOWN)
+  lastCheckedAt  DateTime?
+  responseTimeMs Int?
+  statusCode     Int?
+  lastError      String?
+  active         Boolean            @default(true)
+  sortOrder      Int                @default(0)
+  checkIntervalSeconds Int          @default(60)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  checks         PublicMonitorCheck[]
+  votes          PublicMonitorVote[]
+  voteEvents     PublicMonitorVoteEvent[]
+  comments       PublicMonitorComment[]
+
+  @@index([active, sortOrder])
+  @@index([lastCheckedAt])
+}
+
+model PublicMonitorCheck {
+  id             String        @id @default(cuid())
+  publicMonitorId String
+  status         MonitorStatus
+  responseTimeMs Int?
+  statusCode     Int?
+  checkedAt      DateTime      @default(now())
+  publicMonitor  PublicMonitor @relation(fields: [publicMonitorId], references: [id], onDelete: Cascade)
+
+  @@index([publicMonitorId, checkedAt])
+}
+
+model PublicMonitorVote {
+  id             String        @id @default(cuid())
+  publicMonitorId String
+  sessionId      String
+  userId         String?
+  works          Boolean
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  publicMonitor  PublicMonitor @relation(fields: [publicMonitorId], references: [id], onDelete: Cascade)
+
+  @@unique([publicMonitorId, sessionId])
+  @@index([publicMonitorId, works])
+}
+
+model PublicMonitorVoteEvent {
+  id             String        @id @default(cuid())
+  publicMonitorId String
+  works          Boolean
+  createdAt      DateTime      @default(now())
+  publicMonitor  PublicMonitor @relation(fields: [publicMonitorId], references: [id], onDelete: Cascade)
+
+  @@index([publicMonitorId, createdAt])
+}
+
+model PublicMonitorComment {
+  id             String        @id @default(cuid())
+  publicMonitorId String
+  userId         String
+  body           String
+  createdAt      DateTime      @default(now())
+  publicMonitor  PublicMonitor @relation(fields: [publicMonitorId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([publicMonitorId, createdAt])
 }

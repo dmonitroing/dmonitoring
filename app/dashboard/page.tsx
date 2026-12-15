@@ -4,6 +4,7 @@ import { signOut } from "@/app/actions";
 import { createMonitor, deleteMonitor } from "@/app/dashboard/actions";
 import { PLAN_DETAILS } from "@/lib/plans";
 import { prisma } from "@/lib/prisma";
+import { ServiceStatusChart } from "@/app/components/ServiceStatusChart";
 
 export default async function DashboardPage({
   searchParams,
@@ -18,6 +19,12 @@ export default async function DashboardPage({
     prisma.monitor.findMany({
       where: { userId: session.id },
       orderBy: { createdAt: "desc" },
+      include: {
+        checks: {
+          orderBy: { checkedAt: "desc" },
+          take: 24,
+        },
+      },
     }),
     prisma.user.findUniqueOrThrow({
       where: { id: session.id },
@@ -87,6 +94,32 @@ export default async function DashboardPage({
                 <input name="target" required maxLength={2048} placeholder="https://example.com or 203.0.113.10" />
               </label>
               <label className="field">
+                Check type
+                <select name="checkType" defaultValue="HTTP">
+                  <option value="HTTP">HTTP / HTTPS</option>
+                  <option value="TCP">TCP port</option>
+                  <option value="ICMP">ICMP ping</option>
+                  <option value="MAIL">Mail server</option>
+                  <option value="CUSTOM">Custom output</option>
+                </select>
+              </label>
+              <label className="field">
+                Check interval (seconds)
+                {user.plan === "FREE" ? (
+                  <>
+                    <input type="number" value={900} disabled />
+                    <input type="hidden" name="checkIntervalSeconds" value={900} />
+                    <span className="field-help">Free plan checks every 15 minutes.</span>
+                  </>
+                ) : (
+                  <input name="checkIntervalSeconds" type="number" min={10} max={86400} defaultValue={900} />
+                )}
+              </label>
+              <label className="field">
+                Expected custom output
+                <input name="customExpectedOutput" maxLength={4096} placeholder='Required only for "Custom output"' />
+              </label>
+              <label className="field">
                 TCP port (for IP/hostname checks)
                 <input name="port" type="number" min={1} max={65535} defaultValue={443} />
               </label>
@@ -119,6 +152,12 @@ export default async function DashboardPage({
           ) : (
             <div className="monitor-list">
               {monitors.map((monitor) => (
+                (() => {
+                  const checks = [...monitor.checks].reverse();
+                  const uptime = checks.length
+                    ? Math.round((checks.filter((check) => check.status === "UP").length / checks.length) * 100)
+                    : null;
+                  return (
                 <article className="monitor-card" key={monitor.id}>
                   <div className="monitor-details">
                     <div className="monitor-title">
@@ -135,6 +174,21 @@ export default async function DashboardPage({
                     </span>
                     {monitor.lastError && <p className="monitor-error">{monitor.lastError}</p>}
                   </div>
+                  <div className="monitor-mini-history" aria-label={`${uptime ?? 0}% uptime for ${monitor.name}`}>
+                    <div className="uptime-chart monitor-uptime-chart">
+                      <ServiceStatusChart
+                        checks={checks.map((check) => ({
+                          ...check,
+                          checkedAt: check.checkedAt.toISOString(),
+                        }))}
+                        label={`${uptime ?? 0}% uptime for ${monitor.name}`}
+                      />
+                    </div>
+                    <div className="monitor-history-meta">
+                      <strong>{uptime === null ? "No data" : `${uptime}% uptime`}</strong>
+                      <span>last 24 checks</span>
+                    </div>
+                  </div>
                   <a className="table-action" href={`/dashboard/monitors/${monitor.id}`}>
                     Details / edit
                   </a>
@@ -143,6 +197,8 @@ export default async function DashboardPage({
                     <button className="table-action" type="submit">Remove</button>
                   </form>
                 </article>
+                  );
+                })()
               ))}
             </div>
           )}

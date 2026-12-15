@@ -4,6 +4,7 @@ import { lookup } from "node:dns/promises";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { createConnection, isIP } from "node:net";
+import { execFile } from "node:child_process";
 import { z } from "zod";
 import { MonitorStatus, MonitorType, type Monitor } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -14,6 +15,8 @@ const monitorInputSchema = z.object({
   port: z.coerce.number().int().min(1).max(65535).optional(),
   notifyEmail: z.boolean(),
   telegramChatId: z.string().trim().max(128).optional(),
+  checkType: z.enum(["HTTP", "TCP", "ICMP", "MAIL", "CUSTOM"]).optional(),
+  customExpectedOutput: z.string().trim().max(4096).optional(),
 });
 
 const dnsOverHttpsResponseSchema = z.object({
@@ -28,6 +31,7 @@ export type ParsedMonitorInput = {
   port: number | null;
   notifyEmail: boolean;
   telegramChatId: string | null;
+  customExpectedOutput: string | null;
 };
 
 function isPublicAddress(address: string) {
@@ -163,12 +167,60 @@ export async function parseMonitorInput(input: unknown): Promise<ParsedMonitorIn
   const parsed = monitorInputSchema.safeParse(input);
   if (!parsed.success) throw new Error("Check the monitor details and try again");
 
-  const { name, target, port, notifyEmail, telegramChatId } = parsed.data;
+  const { name, target, port, notifyEmail, telegramChatId, checkType, customExpectedOutput } = parsed.data;
   let normalizedTarget: string;
   let type: MonitorType;
   let normalizedPort: number | null;
 
-  if (/^https?:\/\//i.test(target)) {
+  if (checkType === "ICMP") {
+    const host = target.replace(/^\[|\]$/g, "");
+    if (
+      host.length > 253 ||
+      !/^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(?:\.(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?))*$/.test(host) &&
+      !isIP(host)
+    ) {
+      throw new Error("Enter a valid IP address or hostname");
+    }
+    await validateMonitorTarget(host);
+    normalizedTarget = host;
+    type = MonitorType.ICMP;
+    normalizedPort = null;
+  } else if (checkType === "MAIL") {
+    const host = target.replace(/^\[|\]$/g, "");
+    if (
+      host.length > 253 ||
+      !/^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(?:\.(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?))*$/.test(host) &&
+      !isIP(host)
+    ) {
+      throw new Error("Enter a valid mail server hostname or IP");
+    }
+    await validateMonitorTarget(host);
+    normalizedTarget = host;
+    type = MonitorType.MAIL;
+    normalizedPort = port ?? 587;
+  } else if (checkType === "CUSTOM") {
+    const rawTarget = /^https?:\/\//i.test(target) ? target : `https://${target}`;
+    let url: URL;
+    try {
+      url = new URL(rawTarget);
+    } catch {
+      throw new Error("Enter a valid URL or hostname for CUSTOM checks");
+    }
+    if (
+      (url.protocol !== "http:" && url.protocol !== "https:") ||
+      url.username ||
+      url.password
+    ) {
+      throw new Error("Only public HTTP and HTTPS URLs are supported");
+    }
+    await validateMonitorTarget(url.hostname);
+    normalizedTarget = url.toString();
+    type = MonitorType.CUSTOM;
+    normalizedPort = null;
+    if (!customExpectedOutput) {
+      throw new Error("Enter the output that must be present for CUSTOM checks");
+    }
+  } else if (/^https?:\/\//i.test(target)) {
     let url: URL;
     try {
       url = new URL(target);
@@ -212,6 +264,7 @@ export async function parseMonitorInput(input: unknown): Promise<ParsedMonitorIn
     port: normalizedPort,
     notifyEmail,
     telegramChatId: telegramChatId || null,
+    customExpectedOutput: type === MonitorType.CUSTOM ? customExpectedOutput ?? null : null,
   };
 }
 
@@ -317,6 +370,51 @@ async function sendTelegram(monitor: Monitor, down: boolean, details: string) {
   if (!response.ok) throw new Error(`Telegram API returned HTTP ${response.status}`);
 }
 
+function checkIcmp(target: string) {
+  return new Promise<number>(async (resolve, reject) => {
+    try {
+      const { address } = await resolvePublicAddress(target);
+      const startedAt = Date.now();
+      const args = process.platform === "darwin"
+        ? ["-c", "3", "-W", "5000", address]
+        : ["-c", "3", "-W", "5", address];
+      execFile("ping", args, { timeout: 20_000 }, (error, stdout) => {
+        if (error) {
+          const packetSummary = typeof stdout === "string"
+            ? stdout.match(/(\d+)% packet loss/)
+            : null;
+          if (packetSummary && packetSummary[1] === "100") {
+            reject(new Error("ICMP ping received no replies"));
+          } else {
+            reject(new Error("ICMP ping failed"));
+          }
+          return;
+        }
+        resolve(Date.now() - startedAt);
+      });
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
+
+async function checkCustom(target: string, expectedOutput: string | null) {
+  if (!expectedOutput) throw new Error("CUSTOM check has no expected output");
+  const response = await fetch(target, {
+    redirect: "follow",
+    signal: AbortSignal.timeout(10_000),
+  });
+  const statusCode = response.status;
+  if (statusCode < 200 || statusCode >= 400) {
+    throw Object.assign(new Error(`Website returned HTTP ${statusCode}`), { statusCode });
+  }
+  const body = await response.text();
+  if (!body.includes(expectedOutput)) {
+    throw Object.assign(new Error("Custom output did not match the expected text"), { statusCode });
+  }
+  return { responseTimeMs: 0, statusCode };
+}
+
 export async function checkMonitor(monitor: Monitor) {
   let status: MonitorStatus;
   let responseTimeMs: number | null = null;
@@ -331,6 +429,15 @@ export async function checkMonitor(monitor: Monitor) {
       if (statusCode < 200 || statusCode >= 400) {
         throw new Error(`Website returned HTTP ${statusCode}`);
       }
+    } else if (monitor.type === MonitorType.CUSTOM) {
+      const startedAt = Date.now();
+      const result = await checkCustom(monitor.target, monitor.customExpectedOutput);
+      responseTimeMs = Date.now() - startedAt;
+      statusCode = result.statusCode;
+    } else if (monitor.type === MonitorType.ICMP) {
+      responseTimeMs = await checkIcmp(monitor.target);
+    } else if (monitor.type === MonitorType.MAIL) {
+      responseTimeMs = await checkTcp(monitor.target, monitor.port ?? 587);
     } else {
       responseTimeMs = await checkTcp(monitor.target, monitor.port ?? 443);
     }
@@ -341,16 +448,29 @@ export async function checkMonitor(monitor: Monitor) {
   }
 
   const previousStatus = monitor.status;
-  const updated = await prisma.monitor.update({
-    where: { id: monitor.id },
-    data: {
-      status,
-      lastCheckedAt: new Date(),
-      responseTimeMs,
-      statusCode,
-      lastError,
-    },
-  });
+  const checkedAt = new Date();
+  const [updated] = await prisma.$transaction([
+    prisma.monitor.update({
+      where: { id: monitor.id },
+      data: {
+        status,
+        lastCheckedAt: checkedAt,
+        responseTimeMs,
+        statusCode,
+        lastError,
+      },
+    }),
+    prisma.monitorCheck.create({
+      data: {
+        monitorId: monitor.id,
+        status,
+        responseTimeMs,
+        statusCode,
+        lastError,
+        checkedAt,
+      },
+    }),
+  ]);
 
   if (previousStatus !== status && (status === MonitorStatus.DOWN || previousStatus === MonitorStatus.DOWN)) {
     const down = status === MonitorStatus.DOWN;

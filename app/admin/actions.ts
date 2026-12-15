@@ -14,6 +14,64 @@ async function requireAdmin() {
   if (!session || session.role !== "ADMIN") throw new Error("Forbidden");
 }
 
+const publicMonitorSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().trim().min(2).max(80),
+  target: z.string().trim().url().max(2048),
+  iconUrl: z.string().trim().max(2048).optional(),
+  active: z.boolean(),
+  sortOrder: z.coerce.number().int().min(0).max(999),
+  checkIntervalSeconds: z.coerce.number().int().min(10).max(3600),
+});
+
+export async function savePublicMonitor(formData: FormData) {
+  await requireAdmin();
+  const parsed = publicMonitorSchema.safeParse({
+    id: String(formData.get("id") ?? "") || undefined,
+    name: formData.get("name"),
+    target: formData.get("target"),
+    iconUrl: formData.get("iconUrl"),
+    active: formData.get("active") === "on",
+    sortOrder: formData.get("sortOrder") ?? 0,
+    checkIntervalSeconds: formData.get("checkIntervalSeconds") ?? 60,
+  });
+  if (!parsed.success) redirect("/admin?error=Check+public+monitor+details");
+
+  const url = new URL(parsed.data.target);
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    redirect("/admin?error=Only+HTTP+and+HTTPS+URLs+are+supported");
+  }
+
+  const data = {
+    name: parsed.data.name,
+    target: url.toString(),
+    iconUrl: parsed.data.iconUrl?.trim()
+      ? parsed.data.iconUrl.trim()
+      : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(url.hostname)}&sz=64`,
+    active: parsed.data.active,
+    sortOrder: parsed.data.sortOrder,
+    checkIntervalSeconds: parsed.data.checkIntervalSeconds,
+  };
+  if (parsed.data.id) {
+    await prisma.publicMonitor.update({ where: { id: parsed.data.id }, data });
+  } else {
+    await prisma.publicMonitor.create({ data });
+  }
+  revalidatePath("/admin");
+  revalidatePath("/");
+  redirect("/admin?notice=Public+monitor+saved");
+}
+
+export async function deletePublicMonitor(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  if (!id) redirect("/admin?error=Public+monitor+not+found");
+  await prisma.publicMonitor.delete({ where: { id } });
+  revalidatePath("/admin");
+  revalidatePath("/");
+  redirect("/admin?notice=Public+monitor+removed");
+}
+
 export async function setUserRole(formData: FormData) {
   await requireAdmin();
   const id = String(formData.get("id") ?? "");

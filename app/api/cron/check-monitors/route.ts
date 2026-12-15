@@ -1,6 +1,44 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkMonitor } from "@/lib/monitoring";
+import { MonitorStatus } from "@prisma/client";
+
+async function checkPublicMonitor(publicMonitor: {
+  id: string;
+  target: string;
+}) {
+  const startedAt = Date.now();
+  let status: "UP" | "DOWN" | "UNKNOWN" = "DOWN";
+  let statusCode: number | null = null;
+  let lastError: string | null = null;
+
+  try {
+    const response = await fetch(publicMonitor.target, {
+      method: "GET",
+      redirect: "follow",
+      signal: AbortSignal.timeout(10_000),
+    });
+    statusCode = response.status;
+    status = response.status >= 200 && response.status < 400
+      ? MonitorStatus.UP
+      : MonitorStatus.DOWN;
+    if (status === MonitorStatus.DOWN) lastError = `Service returned HTTP ${response.status}`;
+  } catch (error) {
+    lastError = error instanceof Error ? error.message.slice(0, 500) : "Check failed";
+  }
+  const responseTimeMs = Date.now() - startedAt;
+
+  await prisma.$transaction([
+    prisma.publicMonitor.update({
+      where: { id: publicMonitor.id },
+      data: { status, statusCode, responseTimeMs, lastCheckedAt: new Date(), lastError },
+    }),
+    prisma.publicMonitorCheck.create({
+      data: { publicMonitorId: publicMonitor.id, status, statusCode, responseTimeMs },
+    }),
+  ]);
+  return status;
+}
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -11,20 +49,43 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const staleBefore = new Date(Date.now() - 60_000);
   const monitors = await prisma.monitor.findMany({
-    where: {
-      OR: [{ lastCheckedAt: null }, { lastCheckedAt: { lt: staleBefore } }],
-    },
     orderBy: [{ lastCheckedAt: "asc" }, { createdAt: "asc" }],
     take: 100,
+    include: { user: { select: { plan: true } } },
   });
 
   let failed = 0;
-  for (const monitor of monitors) {
+  const dueMonitors = monitors.filter((monitor) => {
+    const interval = monitor.user.plan === "FREE"
+      ? 900
+      : monitor.checkIntervalSeconds;
+    return !monitor.lastCheckedAt ||
+      monitor.lastCheckedAt.getTime() <= Date.now() - interval * 1000;
+  });
+  for (const monitor of dueMonitors) {
     const updated = await checkMonitor(monitor);
     if (updated.status === "DOWN") failed += 1;
   }
 
-  return NextResponse.json({ checked: monitors.length, down: failed });
+  const publicMonitors = await prisma.publicMonitor.findMany({
+    where: { active: true },
+    take: 20,
+  });
+  let publicFailed = 0;
+  const publicDue = publicMonitors.filter((publicMonitor) =>
+    !publicMonitor.lastCheckedAt ||
+    publicMonitor.lastCheckedAt.getTime() <= Date.now() - publicMonitor.checkIntervalSeconds * 1000
+  );
+  for (const publicMonitor of publicDue) {
+    const status = await checkPublicMonitor(publicMonitor);
+    if (status === MonitorStatus.DOWN) publicFailed += 1;
+  }
+
+  return NextResponse.json({
+    checked: dueMonitors.length,
+    down: failed,
+    publicChecked: publicDue.length,
+    publicDown: publicFailed,
+  });
 }
