@@ -2,7 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { updateMonitor } from "@/app/dashboard/actions";
+import { checkMonitorNow, updateMonitor } from "@/app/dashboard/actions";
+import { ServiceStatusChart } from "@/app/components/ServiceStatusChart";
 
 export default async function MonitorPage({
   params,
@@ -17,8 +18,22 @@ export default async function MonitorPage({
   const [{ id }, { error, notice }] = await Promise.all([params, searchParams]);
   const monitor = await prisma.monitor.findFirst({
     where: { id, userId: session.id },
+    include: {
+      checks: {
+        orderBy: { checkedAt: "desc" },
+        take: 24,
+      },
+    },
   });
   if (!monitor) notFound();
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: session.id },
+    select: { plan: true },
+  });
+  const checks = [...monitor.checks].reverse();
+  const uptime = checks.length
+    ? Math.round((checks.filter((check) => check.status === "UP").length / checks.length) * 100)
+    : null;
 
   return (
     <main className="app-shell">
@@ -69,6 +84,32 @@ export default async function MonitorPage({
         </section>
         {monitor.lastError && <p className="monitor-error status-error">{monitor.lastError}</p>}
 
+        <section className="monitor-history-section">
+          <div className="section-heading">
+            <div>
+              <h2>Availability history</h2>
+              <p>Latest 24 checks for this monitor.</p>
+            </div>
+            <div className="monitor-history-actions">
+              <strong className="uptime-summary">{uptime === null ? "No data" : `${uptime}% uptime`}</strong>
+              <form action={checkMonitorNow} className="check-now-form">
+                <input type="hidden" name="id" value={monitor.id} />
+                <button className="button button-secondary" type="submit">Check now</button>
+              </form>
+            </div>
+          </div>
+          <div className="uptime-chart detail-uptime-chart" aria-label={`${uptime ?? 0}% availability for ${monitor.name}`}>
+            <ServiceStatusChart
+              checks={checks.map((check) => ({
+                ...check,
+                checkedAt: check.checkedAt.toISOString(),
+              }))}
+              large
+              label={`${uptime ?? 0}% availability for ${monitor.name}`}
+            />
+          </div>
+        </section>
+
         <section className="monitor-section">
           <div className="section-heading">
             <div>
@@ -85,6 +126,43 @@ export default async function MonitorPage({
             <label className="field">
               Website URL or server IP/hostname
               <input name="target" required maxLength={2048} defaultValue={monitor.target} />
+            </label>
+            <label className="field">
+              Check type
+              <select name="checkType" defaultValue={monitor.type}>
+                <option value="HTTP">HTTP / HTTPS</option>
+                <option value="TCP">TCP port</option>
+                <option value="ICMP">ICMP ping</option>
+                <option value="MAIL">Mail server</option>
+                <option value="CUSTOM">Custom output</option>
+              </select>
+            </label>
+            <label className="field">
+              Check interval (seconds)
+              {user.plan === "FREE" ? (
+                <>
+                  <input type="number" value={900} disabled />
+                  <input type="hidden" name="checkIntervalSeconds" value={900} />
+                  <span className="field-help">Free plan checks every 15 minutes.</span>
+                </>
+              ) : (
+                <input
+                  name="checkIntervalSeconds"
+                  type="number"
+                  min={10}
+                  max={86400}
+                  defaultValue={monitor.checkIntervalSeconds}
+                />
+              )}
+            </label>
+            <label className="field">
+              Expected custom output
+              <input
+                name="customExpectedOutput"
+                maxLength={4096}
+                defaultValue={monitor.customExpectedOutput ?? ""}
+                placeholder='Required only for "Custom output"'
+              />
             </label>
             <label className="field">
               TCP port (for IP/hostname checks)
