@@ -16,6 +16,11 @@ const monitorInputSchema = z.object({
   telegramChatId: z.string().trim().max(128).optional(),
 });
 
+const dnsOverHttpsResponseSchema = z.object({
+  Status: z.number(),
+  Answer: z.array(z.object({ type: z.number(), data: z.string() })).optional(),
+});
+
 export type ParsedMonitorInput = {
   name: string;
   target: string;
@@ -54,6 +59,56 @@ function isPublicAddress(address: string) {
   return false;
 }
 
+function isDnsLookupError(error: unknown) {
+  return error instanceof Error &&
+    "code" in error &&
+    [
+      "ENOTFOUND",
+      "EAI_AGAIN",
+      "EAI_FAIL",
+      "EAI_NODATA",
+      "ESERVFAIL",
+      "ETIMEOUT",
+      "ECONNREFUSED",
+      "ECONNRESET",
+    ].includes(String(error.code));
+}
+
+async function resolveWithDnsOverHttps(hostname: string) {
+  const answers = await Promise.all(([{ type: 1, family: 4 }, { type: 28, family: 6 }] as const).map(
+    async ({ type, family }) => {
+      const query = new URL("https://cloudflare-dns.com/dns-query");
+      query.searchParams.set("name", hostname);
+      query.searchParams.set("type", String(type));
+      const response = await fetch(query, {
+        headers: { accept: "application/dns-json" },
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!response.ok) {
+        throw new Error(`DNS-over-HTTPS resolver returned HTTP ${response.status}`);
+      }
+
+      const parsed = dnsOverHttpsResponseSchema.safeParse(await response.json());
+      if (!parsed.success) throw new Error("DNS-over-HTTPS resolver returned an invalid response");
+      if (parsed.data.Status !== 0) {
+        throw new Error(`DNS-over-HTTPS lookup failed with status ${parsed.data.Status}`);
+      }
+
+      return (parsed.data.Answer ?? [])
+        .filter((answer) => answer.type === type)
+        .map(({ data }) => {
+          if (isIP(data) !== family) throw new Error("DNS-over-HTTPS resolver returned an invalid IP address");
+          return { address: data, family };
+        });
+    },
+  ));
+  const addresses = answers.flat();
+  if (addresses.length === 0 || addresses.some(({ address }) => !isPublicAddress(address))) {
+    throw new Error("Target must resolve only to public IP addresses");
+  }
+  return addresses[0];
+}
+
 async function resolvePublicAddress(hostname: string) {
   const cleanHostname = hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (
@@ -72,8 +127,23 @@ async function resolvePublicAddress(hostname: string) {
     return { address: cleanHostname, family: isIP(cleanHostname) };
   }
 
-  const addresses = await lookup(cleanHostname, { all: true, verbatim: true });
-  if (addresses.length === 0 || addresses.some(({ address }) => !isPublicAddress(address))) {
+  let addresses: { address: string; family: number }[];
+  try {
+    addresses = await lookup(cleanHostname, { all: true, verbatim: true });
+  } catch (error) {
+    if (!isDnsLookupError(error)) throw error;
+    addresses = [];
+  }
+  if (addresses.length === 0) {
+    try {
+      return await resolveWithDnsOverHttps(cleanHostname);
+    } catch (fallbackError) {
+      throw new Error("Could not resolve hostname. Check its DNS records and try again.", {
+        cause: fallbackError,
+      });
+    }
+  }
+  if (addresses.some(({ address }) => !isPublicAddress(address))) {
     throw new Error("Target must resolve only to public IP addresses");
   }
   return addresses[0];
