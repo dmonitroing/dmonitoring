@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>DMonitoring overview</title>
+    <style>
+      :root {
+        --status-bar-color: var(--background-color-default, #ffffff);
+        color-scheme: light dark;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 28px;
+        background: var(--background-color-default, #ffffff);
+        color: var(--text-color-default, #1f2328);
+        font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+        font-size: var(--text-body-medium, 14px);
+        line-height: var(--leading-body-medium, 20px);
+      }
+
+      main {
+        max-width: 1000px;
+        margin: 0 auto;
+      }
+
+      .eyebrow {
+        margin: 0 0 8px;
+        color: var(--text-color-muted, #656d76);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+
+      h1 {
+        margin-bottom: 8px;
+        font-family: var(--font-sans-display, var(--font-sans, sans-serif));
+        font-size: var(--text-title-large, 26px);
+        font-weight: var(--font-weight-semibold, 600);
+        line-height: var(--leading-title-large, 32px);
+      }
+
+      h2 {
+        margin-bottom: 4px;
+        font-size: 16px;
+      }
+
+      h3 {
+        margin-bottom: 6px;
+        font-size: 14px;
+      }
+
+      .intro {
+        max-width: 680px;
+        margin-bottom: 24px;
+        color: var(--text-color-muted, #656d76);
+      }
+
+      .notice {
+        margin-bottom: 24px;
+        padding: 12px 14px;
+        border: 1px solid var(--border-color-default, #d0d7de);
+        border-left: 3px solid var(--true-color-blue, #0969da);
+        border-radius: 8px;
+        background: var(--background-color-default, #ffffff);
+      }
+
+      .metrics,
+      .flow {
+        display: grid;
+        gap: 12px;
+      }
+
+      .metrics {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        margin-bottom: 28px;
+      }
+
+      .metric,
+      .step,
+      .panel {
+        border: 1px solid var(--border-color-default, #d0d7de);
+        border-radius: 10px;
+        background: var(--background-color-default, #ffffff);
+      }
+
+      .metric {
+        padding: 16px;
+      }
+
+      .metric-label {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--text-color-muted, #656d76);
+        font-size: 12px;
+      }
+
+      .metric-value {
+        font-size: 18px;
+        font-weight: 600;
+      }
+
+      .section-heading {
+        margin-bottom: 12px;
+      }
+
+      .section-heading p {
+        margin-bottom: 0;
+        color: var(--text-color-muted, #656d76);
+      }
+
+      .flow {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        margin-bottom: 24px;
+      }
+
+      .step {
+        padding: 16px;
+      }
+
+      .step-number {
+        display: inline-grid;
+        width: 26px;
+        height: 26px;
+        margin-bottom: 12px;
+        place-items: center;
+        border-radius: 50%;
+        background: var(--true-color-blue-muted, #ddf4ff);
+        color: var(--true-color-blue, #0969da);
+        font-weight: 700;
+      }
+
+      .step p,
+      .panel p {
+        margin-bottom: 0;
+        color: var(--text-color-muted, #656d76);
+      }
+
+      .bottom-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .panel {
+        padding: 18px;
+      }
+
+      .panel ul {
+        margin: 10px 0 0;
+        padding-left: 20px;
+      }
+
+      .panel li + li {
+        margin-top: 6px;
+      }
+
+      details {
+        margin-top: 14px;
+        border-top: 1px solid var(--border-color-default, #d0d7de);
+        padding-top: 12px;
+      }
+
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      code {
+        font-family: var(--font-mono, "SFMono-Regular", Consolas, monospace);
+        font-size: var(--text-code-inline, 12px);
+      }
+
+      @media (max-width: 720px) {
+        body {
+          padding: 20px;
+        }
+
+        .metrics,
+        .flow,
+        .bottom-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">DMonitoring · project guide</p>
+        <h1>Monitor operations</h1>
+        <p class="intro">
+          A quick guide to how this repository schedules checks, records monitor state, and sends alerts.
+        </p>
+      </header>
+
+      <aside class="notice">
+        <strong>Repository overview, not live telemetry.</strong>
+        This canvas describes behavior implemented in the code. It does not connect to a production database
+        or display current monitor health.
+      </aside>
+
+      <section class="metrics" aria-label="Monitoring defaults">
+        <article class="metric">
+          <span class="metric-label">Check cadence</span>
+          <span class="metric-value">Every minute</span>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Free-plan monitor limit</span>
+          <span class="metric-value">10 per account</span>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Supported checks</span>
+          <span class="metric-value">HTTP and TCP</span>
+        </article>
+      </section>
+
+      <section aria-labelledby="flow-title">
+        <div class="section-heading">
+          <h2 id="flow-title">How a check runs</h2>
+          <p>The scheduled route selects stale monitors and updates each result.</p>
+        </div>
+        <div class="flow">
+          <article class="step">
+            <span class="step-number">1</span>
+            <h3>Schedule</h3>
+            <p>Vercel calls the scheduled endpoint once a minute. External schedulers can call it too.</p>
+          </article>
+          <article class="step">
+            <span class="step-number">2</span>
+            <h3>Authorize and select</h3>
+            <p>The route requires <code>CRON_SECRET</code> and takes up to 100 monitors due for a check.</p>
+          </article>
+          <article class="step">
+            <span class="step-number">3</span>
+            <h3>Check target</h3>
+            <p>HTTP monitors request a URL; TCP monitors connect to a host and port. Checks time out after 10 seconds.</p>
+          </article>
+          <article class="step">
+            <span class="step-number">4</span>
+            <h3>Save and notify</h3>
+            <p>The result, response time, and error are stored. Alerts fire when a monitor goes down or recovers.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="bottom-grid" aria-label="Implementation details">
+        <article class="panel">
+          <h2>Monitor states</h2>
+          <p>New monitors start as <code>UNKNOWN</code>; checks then set them to <code>UP</code> or <code>DOWN</code>.</p>
+          <details>
+            <summary>What triggers a notification?</summary>
+            <p>
+              Email and Telegram alerts are sent only when the status changes to or from <code>DOWN</code>.
+              Repeated checks with the same status do not send another transition alert.
+            </p>
+          </details>
+        </article>
+        <article class="panel">
+          <h2>Safety and configuration</h2>
+          <ul>
+            <li>Private and reserved network targets are rejected when monitors are added.</li>
+            <li>Set <code>CRON_SECRET</code> to protect the scheduled check endpoint.</li>
+            <li>Email and Telegram delivery require their respective provider settings.</li>
+          </ul>
+          <details>
+            <summary>Where is this implemented?</summary>
+            <p>
+              The dashboard lives in <code>app/dashboard/page.tsx</code>, scheduled checks in
+              <code>app/api/cron/check-monitors/route.ts</code>, and target checks in <code>lib/monitoring.ts</code>.
+            </p>
+          </details>
+        </article>
+      </section>
+    </main>
+  </body>
+</html>

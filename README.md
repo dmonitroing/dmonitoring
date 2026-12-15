@@ -12,6 +12,14 @@ DMonitoring is a monitoring platform for websites, servers, cloud services, and 
 - API integrations
 - Global and internal monitoring
 
+## Copilot canvas
+
+The repository includes a project-scoped Copilot canvas at
+`.github/extensions/dmonitoring-overview/`. It provides a visual guide to the
+monitor-check workflow and implementation. The canvas is documentation-only; it
+does not connect to the production database or show live monitor status. It
+requires a Copilot runtime that supports extension canvases.
+
 ## Website and server monitors
 
 Signed-in users can add up to 10 monitors on the free plan. Enter an HTTP/HTTPS
